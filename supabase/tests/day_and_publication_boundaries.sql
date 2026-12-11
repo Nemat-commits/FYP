@@ -12,10 +12,11 @@ begin
  select jsonb_agg(jsonb_build_object('lat',34.16,'lon',73.22+i*0.00008,'timestampUtcMs',extract(epoch from(t+i*interval '10 seconds'))*1000,'elapsedRealtimeMs',100000+i*10000,'accuracy',5,'steps',i*12,'segmentIndex',0,'mock',false) order by i) into points from generate_series(0,6) i;
  perform set_config('request.jwt.claim.sub',u::text,true);
  receipt:=public.verify_walk(sid,points);
+ if receipt->>'status' is null or receipt->>'status' not in ('verified','partially_verified') then raise exception 'Missing midnight verification, got %',receipt; end if;
  select sum(minutes),count(distinct league_day) into total,days from public.contributions where user_id=u;
  same_season:=public.season_at(t)=public.season_at(t+interval '60 seconds');
- if same_season and (days<>2 or total<0.9999 or total>1) then raise exception 'Midnight split lost or duplicated time: %, %',days,total; end if;
- if not same_season and (days<>1 or total<0.4999 or total>0.5) then raise exception 'Old ticket crossed season ledger: %, %',days,total; end if;
+ if same_season and (days<>2 or total is null or total<0.9999 or total>1) then raise exception 'Midnight split lost or duplicated time: %, %',days,total; end if;
+ if not same_season and (days<>1 or total is null or total<0.4999 or total>0.5) then raise exception 'Old ticket crossed season ledger: %, %',days,total; end if;
  -- Explicit transaction-local fixture for publication; never a live awarded cell.
  insert into public.cell_owners(season,cell_id,owner_id) values(public.season_at(now()),'89ccccccccccccc',u) on conflict(season,cell_id) do update set owner_id=excluded.owner_id;
  insert into public.ownership_versions(season,cell_id,owner_id) values(public.season_at(now()),'89ccccccccccccc',u);
