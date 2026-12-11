@@ -58,6 +58,7 @@ class WalkRecorderService : Service() {
 
     private var tickerJob: Job? = null
     @Volatile private var recovering = true
+    @Volatile private var recoveryWarning: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -67,13 +68,27 @@ class WalkRecorderService : Service() {
         // Recover only durable checkpoints; never infer movement after process death.
         serviceScope.launch {
             try {
-                db.walkDao().getAllSessions().filter { it.status != "COMPLETED" }.forEach { old ->
+                val saved = db.walkDao().getAllSessions()
+                // Move older app-external originals into internal private storage.
+                saved.filter { it.status == "COMPLETED" && it.gpxFilePath != null }.forEach { old ->
+                    val previous = java.io.File(old.gpxFilePath!!)
+                    val legacyDirectory = getExternalFilesDir(null)?.let { java.io.File(it, "gpx") }
+                    if (legacyDirectory != null && previous.parentFile?.canonicalPath == legacyDirectory.canonicalPath) {
+                        val points = db.walkDao().getTrackPointsForSession(old.sessionId)
+                        val file = GpxFileWriter.writeSessionGpx(this@WalkRecorderService, old, points)
+                        db.walkDao().upsertSession(old.copy(gpxFilePath = file.absolutePath))
+                        previous.delete()
+                    }
+                }
+                saved.filter { it.status != "COMPLETED" }.forEach { old ->
                     val points = db.walkDao().getTrackPointsForSession(old.sessionId)
                     val recovered = old.copy(status = "COMPLETED", title = old.title + " [interrupted]",
                         endTimeUtcMs = old.startTimeUtcMs + old.elapsedDurationMs)
                     val file = GpxFileWriter.writeSessionGpx(this@WalkRecorderService, recovered, points)
                     db.walkDao().upsertSession(recovered.copy(gpxFilePath = file.absolutePath))
                 }
+            } catch (_: Exception) {
+                recoveryWarning = "Some saved records could not be restored. Originals retained; check free storage and reopen the app."
             } finally { recovering = false }
         }
 
@@ -102,6 +117,7 @@ class WalkRecorderService : Service() {
 
     fun getDiagnostics(): Map<String, Any?> {
         return mapOf(
+            "recoveryWarning" to recoveryWarning,
             "hasStepCounter" to stepManager.hasStepCounterHardware(),
             "hasStepDetector" to stepManager.hasStepDetectorHardware(),
             "rawBootSteps" to stepManager.getLastRawBootSteps(),
@@ -426,6 +442,7 @@ class WalkRecorderService : Service() {
         val hasFix = loc != null && fixAgeMs != null && fixAgeMs in 0..15000
         return mapOf(
             "sessionId" to currentSessionId,
+            "recoveryWarning" to recoveryWarning,
             "status" to status,
             "elapsedDurationMs" to elapsedMs,
             "movingDurationMs" to movingMs,

@@ -290,7 +290,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       Align(alignment: Alignment.bottomCenter,child: Padding(padding: const EdgeInsets.all(16),child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: box.maxHeight * .53),child: GlassPanel(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children: [
           Row(children: [Icon(_telemetry['hasLocationFix'] == true ? Icons.gps_fixed : Icons.gps_not_fixed,size: 18,color: scheme.primary),const SizedBox(width: 8),
-            Expanded(child: Text(_locationMessage ?? (_telemetry['hasLocationFix'] == true ? 'GPS ±${accuracy.toStringAsFixed(0)} m · ${accuracy > 25 ? 'weak signal' : 'ready'}' : 'Location starts when you choose'),style: Theme.of(context).textTheme.labelLarge))]),
+            Expanded(child: Text(_locationMessage ?? (_telemetry['recoveryWarning'] as String?) ?? (_telemetry['hasLocationFix'] == true ? 'GPS ±${accuracy.toStringAsFixed(0)} m · ${accuracy > 25 ? 'weak signal' : 'ready'}' : 'Location starts when you choose'),style: Theme.of(context).textTheme.labelLarge))]),
           const SizedBox(height: 16),
           Wrap(spacing: 24,runSpacing: 12,children: [
             _MetricTile(label: 'STEPS',value: '$steps',icon: Icons.directions_walk),

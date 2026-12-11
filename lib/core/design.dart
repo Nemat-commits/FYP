@@ -18,7 +18,7 @@ class AppAppearance {
     final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF12644A), brightness: brightness,
       primary: dark ? const Color(0xFF79E4B5) : const Color(0xFF12644A),
       surface: dark ? const Color(0xFF10221D) : const Color(0xFFF1F7F3));
-    return ThemeData(useMaterial3: true, brightness: brightness, colorScheme: scheme,
+    return ThemeData(useMaterial3: true, fontFamily: 'Roboto', brightness: brightness, colorScheme: scheme,
       scaffoldBackgroundColor: dark ? const Color(0xFF081610) : const Color(0xFFF4F7F3),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0, centerTitle: false),
       navigationBarTheme: NavigationBarThemeData(backgroundColor: scheme.surface, indicatorColor: scheme.primary.withOpacity(.18)),

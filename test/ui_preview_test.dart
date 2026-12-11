@@ -13,6 +13,20 @@ import 'package:terrastep/ui/screens/user_screen.dart';
 
 void main() {
   testWidgets('render real guest screens without invented activity', (tester) async {
+    // Flutter tests use Ahem by default. Load the pinned SDK's real fonts so
+    // previews show actual UI text/icons rather than misleading glyph boxes.
+    await tester.runAsync(() async {
+      final root = Platform.environment['FLUTTER_ROOT'];
+      if (root == null) throw StateError('FLUTTER_ROOT is required for readable UI captures');
+      final fonts = '$root/bin/cache/artifacts/material_fonts';
+      final text = FontLoader('Roboto');
+      for (final name in ['Roboto-Regular.ttf','Roboto-Bold.ttf']) {
+        text.addFont(File('$fonts/$name').readAsBytes().then((b)=>ByteData.sublistView(b)));
+      }
+      await text.load();
+      final icons=FontLoader('MaterialIcons')..addFont(File('$fonts/MaterialIcons-Regular.otf').readAsBytes().then((b)=>ByteData.sublistView(b)));
+      await icons.load();
+    });
     tester.view.physicalSize=const Size(390,844);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);

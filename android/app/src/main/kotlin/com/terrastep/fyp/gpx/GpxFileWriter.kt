@@ -25,14 +25,16 @@ object GpxFileWriter {
         session: WalkSessionEntity,
         points: List<TrackPointEntity>
     ): File {
-        val gpxDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "gpx")
+        val gpxDir = File(context.filesDir, "gpx")
         if (!gpxDir.exists()) gpxDir.mkdirs()
 
         val shortId = session.sessionId.take(8)
         val ts = fileTimestampFormat.format(Date(session.startTimeUtcMs))
         val outFile = File(gpxDir, "terrastep_${ts}_${shortId}.gpx")
 
-        FileOutputStream(outFile).use { fos ->
+        val atomic = android.util.AtomicFile(outFile)
+        val fos = atomic.startWrite()
+        try {
             val serializer = Xml.newSerializer()
             serializer.setOutput(fos, "UTF-8")
             serializer.startDocument("UTF-8", true)
@@ -134,6 +136,10 @@ object GpxFileWriter {
             serializer.endTag(null, "gpx")
             serializer.endDocument()
             serializer.flush()
+            atomic.finishWrite(fos)
+        } catch (e: Exception) {
+            atomic.failWrite(fos)
+            throw e
         }
         return outFile
     }

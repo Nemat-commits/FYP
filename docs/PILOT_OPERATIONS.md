@@ -3,7 +3,7 @@
 ## Services and deployment
 Android talks to Supabase Auth and RLS-protected REST/RPC endpoints directly. No separate Vercel deployment is needed. Current project: **Terrasetp**, ref `iaoqwxcyjkpvpqwoszih`.
 
-Migrations 001–009 in `supabase/migrations/` have been applied through the connector (later additions must be checked against progress documentation). **001 is a destructive historical bootstrap, not an upgrade script.** It now refuses to run over an installed foundation. Do not blindly run `supabase db push` against this project or replay the reset; reconcile the connector's migration history first. All upgrades after the initial reset are additive/function-hardening changes. Managed auth/storage and installed extensions were preserved. The obsolete unauthenticated `map-api` Edge Function was removed.
+Migrations 001–011 in `supabase/migrations/` have been applied through the connector (later additions must be checked against progress documentation). **001 is a destructive historical bootstrap, not an upgrade script.** It now refuses to run over an installed foundation. Do not blindly run `supabase db push` against this project or replay the reset; reconcile the connector's migration history first. All upgrades after the initial reset are additive/function-hardening changes. Managed auth/storage and installed extensions were preserved. The obsolete unauthenticated `map-api` Edge Function was removed.
 
 ## Email setup
 Auth dashboard: https://supabase.com/dashboard/project/iaoqwxcyjkpvpqwoszih/auth/providers
