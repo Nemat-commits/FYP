@@ -216,6 +216,7 @@ class CloudService extends ChangeNotifier {
   Future<void> signOut() async {
     if (syncing) throw const CloudException('Please wait for sync to finish.');
     try { await _http('POST', '/auth/v1/logout'); } catch (_) { /* Always allow local sign-out. */ }
+    await _vault.invokeMethod('clearGoogleAuth');
     await _vault.invokeMethod('writeAuthSession', {'value': null});
     _session = null; profile = null; receipts.clear(); achievements.clear(); syncError = null; notifyListeners();
   }

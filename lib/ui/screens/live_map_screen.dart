@@ -278,7 +278,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
         Icon(Icons.terrain_outlined,color: scheme.primary),const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,mainAxisSize: MainAxisSize.min,children: [
           Text('TERRASTEP',style: TextStyle(letterSpacing: 3,fontSize: 11,fontWeight: FontWeight.bold,color: scheme.primary)),
-          const SizedBox(height: 4),Text(status == 'IDLE' ? 'Find your own pace.' : status == 'PAUSED' ? 'Take your time.' : 'One step at a time.',style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),Text(status == 'IDLE' ? 'Ready to walk' : status == 'PAUSED' ? 'Walk paused' : 'Recording walk',style: Theme.of(context).textTheme.titleMedium),
         ])),
       ])))),
       Positioned(right: 16,top: 130,child: GlassPanel(padding: const EdgeInsets.all(4),child: Column(children: [
