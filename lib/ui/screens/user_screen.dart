@@ -18,6 +18,8 @@ class UserScreen extends StatefulWidget {
 class _UserScreenState extends State<UserScreen> {
   String _name = 'Walker';
   double _distance = 0;
+  List<Map<String,dynamic>> _sessions = [];
+  int _period = 0;
   bool _loading = true;
   String? _error;
 
@@ -48,6 +50,7 @@ class _UserScreenState extends State<UserScreen> {
       setState(() {
         _name = prefs.getString('user_name') ?? 'Walker';
         _distance = distance;
+        _sessions = sessions.where((s) => s['status'] == 'COMPLETED' && !(s['title'] ?? '').toString().startsWith('Abbottabad Pilot Trail')).toList();
         _loading = false;
         _error = null;
       });
@@ -66,7 +69,7 @@ class _UserScreenState extends State<UserScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Your name'),
         content: TextField(
-          controller: controller, autofocus: true, maxLength: 40,
+          controller: controller, autofocus: true, maxLength: 32,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(labelText: 'Name'),
         ),
@@ -78,9 +81,36 @@ class _UserScreenState extends State<UserScreen> {
     );
     Future<void>.delayed(const Duration(seconds: 1), controller.dispose);
     if (name == null || name.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_name', name);
-    if (mounted) setState(() => _name = name);
+    try {
+      if (CloudService.instance.signedIn) await CloudService.instance.updateProfile({'nickname':name});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_name', name);
+      if (mounted) setState(() => _name = name);
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e'))); }
+  }
+
+  Widget _fitnessSummary() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final from = _period == 0 ? today : _period == 1 ? today.subtract(Duration(days: today.weekday-1)) : DateTime(now.year,now.month);
+    final selected = _sessions.where((s) {
+      final time = s['startTimeUtcMs'];
+      return time is num && !DateTime.fromMillisecondsSinceEpoch(time.toInt()).isBefore(from);
+    }).toList();
+    final steps = selected.fold<int>(0,(n,s) => n+((s['totalSteps'] as num?)?.toInt()??0));
+    final minutes = selected.fold<int>(0,(n,s) => n+((s['movingDurationMs'] as num?)?.toInt()??0))~/60000;
+    final goal = (CloudService.instance.profile?['daily_goal'] as num?)?.toInt();
+    return GlassPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+      Text('A little perspective',style: Theme.of(context).textTheme.titleLarge),const SizedBox(height: 12),
+      Wrap(spacing: 8,children: ['Today','Week','Month'].asMap().entries.map((e) => ChoiceChip(label: Text(e.value),selected: _period==e.key,onSelected: (_) => setState(() => _period=e.key))).toList()),
+      const SizedBox(height: 16), Text('$steps measured steps · $minutes active min'),
+      const SizedBox(height: 8),Text('${selected.length} saved walks · device calendar time'),
+      if (goal != null && _period==0) ...[
+        const SizedBox(height: 12),LinearProgressIndicator(value: (steps/goal).clamp(0.0,1.0)),const SizedBox(height: 8),Text('Personal goal: $steps / $goal steps. Rest days are welcome.'),
+      ],
+      if (_sessions.isNotEmpty) ...[const SizedBox(height: 12),const Chip(avatar: Icon(Icons.eco_outlined,size: 18),label: Text('First steps · first walk saved'))],
+      const SizedBox(height: 8),const Text('Recorded active time excludes pauses, but is not verified moving time. Calories are not shown without an appropriate personal model.',style: TextStyle(fontSize: 12)),
+    ]));
   }
 
   @override
@@ -93,10 +123,12 @@ class _UserScreenState extends State<UserScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           const PageIntro(eyebrow: 'Your personal path', title: 'Every walk matters.', subtitle: 'Your fitness stays private. Your pace is enough.'),
-          Card(child: ListTile(
-            title: Text(_name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            trailing: IconButton(tooltip: 'Edit name', icon: const Icon(Icons.edit_outlined), onPressed: _editName),
-          )),
+          AnimatedBuilder(animation: CloudService.instance,builder: (_, __) {
+            final name = CloudService.instance.signedIn ? (CloudService.instance.profile?['nickname'] as String? ?? 'Walker') : _name;
+            return Card(child: ListTile(leading: CircleAvatar(child: Text(name.substring(0,1).toUpperCase())),
+              title: Text(name,style: const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+              trailing: IconButton(tooltip:'Edit name',icon:const Icon(Icons.edit_outlined),onPressed:_editName)));
+          }),
           const SizedBox(height: 16),
           AnimatedBuilder(animation: CloudService.instance, builder: (_, __) {
             final cloud = CloudService.instance;
@@ -117,10 +149,12 @@ class _UserScreenState extends State<UserScreen> {
               if (_loading) const Center(child: CircularProgressIndicator())
               else if (_error != null) Text(_error!)
               else ...[
-                Text('${(_distance / 1000).toStringAsFixed(2)} km', style: const TextStyle(fontSize: 30, color: Color(0xFF34D399))),
+                Text('${(_distance / 1000).toStringAsFixed(2)} km', style: TextStyle(fontSize: 30, color: Theme.of(context).colorScheme.primary)),
               ],
             ]),
           )),
+          const SizedBox(height: 16),
+          _fitnessSummary(),
           const SizedBox(height: 16),
           Card(child: ListTile(leading: const Icon(Icons.route_outlined), title: const Text('Activity history'), subtitle: const Text('Local originals, GPX export & server decisions'), trailing: const Icon(Icons.arrow_forward), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const GpxHistoryScreen())))),
         ],

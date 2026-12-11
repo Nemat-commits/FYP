@@ -58,3 +58,7 @@ google-services.json
 .env
 .env.*
 !.env.example
+
+# Operator tool dependencies and generated previews
+node_modules/
+previews/

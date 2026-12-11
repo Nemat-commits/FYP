@@ -1,0 +1,40 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:terrastep/core/design.dart';
+import 'package:terrastep/ui/screens/account_screen.dart';
+import 'package:terrastep/ui/screens/league_screen.dart';
+import 'package:terrastep/ui/screens/settings_screen.dart';
+import 'package:terrastep/ui/screens/user_screen.dart';
+
+void main() {
+  testWidgets('render real guest screens without invented activity', (tester) async {
+    tester.view.physicalSize=const Size(390,844);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    const channel=MethodChannel('com.terrastep.fyp/methods');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,(call) async => call.method=='getSavedSessions'?<dynamic>[]:null);
+    addTearDown(()=>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,null));
+    final pages=<String,Widget>{'me':const UserScreen(active:true),'league':const LeagueScreen(),'account':const AccountScreen(),'settings':const SettingsScreen()};
+    for(final entry in pages.entries){
+      final key=GlobalKey();
+      await tester.pumpWidget(MaterialApp(theme:AppAppearance.theme(Brightness.dark),home:RepaintBoundary(key:key,child:entry.value)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull);
+      await tester.runAsync(() async {
+        final boundary=key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image=await boundary.toImage(pixelRatio:2);
+        final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
+        await Directory('previews').create(recursive:true);
+        await File('previews/${entry.key}.png').writeAsBytes(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+  });
+}

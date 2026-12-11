@@ -17,6 +17,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var authChannel: MethodChannel? = null
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.dataString?.let { authChannel?.invokeMethod("authCallback", it) }
+    }
+
     private val METHOD_CHANNEL = "com.terrastep.fyp/methods"
     private val EVENT_CHANNEL = "com.terrastep.fyp/telemetry"
 
@@ -45,10 +52,15 @@ class MainActivity : FlutterActivity() {
                 }
             })
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
-            .setMethodCallHandler { call, result ->
+        authChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
+        authChannel!!.setMethodCallHandler { call, result ->
                 val svc = WalkRecorderService.instance
                 when (call.method) {
+                    "consumeAuthLink" -> {
+                        val link = intent?.dataString
+                        intent?.data = null
+                        result.success(link)
+                    }
                     "readAuthSession" -> result.success(com.terrastep.fyp.security.SessionVault(this).read())
                     "writeAuthSession" -> {
                         try {
@@ -82,7 +94,10 @@ class MainActivity : FlutterActivity() {
                         result.success(svc?.getDiagnostics() ?: emptyMap<String, Any?>())
                     }
                     "startWalk" -> {
-                        result.success(svc?.startWalk() ?: emptyMap<String, Any?>())
+                        try {
+                            checkNotNull(svc) { "Tracker is starting. Retry in a moment." }
+                            result.success(svc.startWalk())
+                        } catch (e: Exception) { result.error("START_WALK", e.message, null) }
                     }
                     "pauseWalk" -> {
                         result.success(svc?.pauseWalk() ?: emptyMap<String, Any?>())
@@ -92,8 +107,10 @@ class MainActivity : FlutterActivity() {
                     }
                     "finishWalk" -> {
                         lifecycleScope.launch {
-                            val summary = svc?.finishWalk() ?: emptyMap()
-                            result.success(summary)
+                            try {
+                                val summary = svc?.finishWalk() ?: emptyMap()
+                                result.success(summary)
+                            } catch (e: Exception) { result.error("FINISH_WALK", e.message, null) }
                         }
                     }
                     "getSavedSessions" -> {

@@ -20,6 +20,8 @@ class CloudService extends ChangeNotifier {
   final receipts = <String, Map<String, dynamic>>{};
   String? syncError;
   bool syncing = false;
+  bool recoveryRequested = false;
+  String? _lastAuthLink;
   Future<void>? _refreshing;
   Timer? _retry;
   String? get userId => (_session?['user'] as Map?)?['id'] as String?;
@@ -33,8 +35,48 @@ class CloudService extends ChangeNotifier {
       if (raw != null) _session = Map<String, dynamic>.from(jsonDecode(raw) as Map);
     } on PlatformException { syncError = 'Secure account storage unavailable. Sign in again.'; }
     on MissingPluginException { /* Widget tests and unsupported platforms have no session. */ }
+    _vault.setMethodCallHandler((call) async {
+      if (call.method == 'authCallback' && call.arguments is String) await handleAuthLink(call.arguments as String);
+    });
+    await consumeAuthLink();
     _retry?.cancel();
     _retry = Timer.periodic(const Duration(minutes: 2), (_) { if (signedIn) sync(); });
+    notifyListeners();
+  }
+
+  Future<void> consumeAuthLink() async {
+    try {
+      final link = await _vault.invokeMethod<String>('consumeAuthLink');
+      if (link != null) await handleAuthLink(link);
+    } on PlatformException { /* No link or platform unavailable. */ }
+    on MissingPluginException { /* Not running on Android. */ }
+  }
+  Future<void> handleAuthLink(String link) async {
+    if (_lastAuthLink == link) return;
+    final uri = Uri.tryParse(link);
+    if (uri == null || uri.scheme != 'io.terrastep.app' || uri.host != 'login-callback') return;
+    _lastAuthLink = link;
+    try {
+      final values = Uri.splitQueryString(uri.fragment);
+      if (values['error_description'] != null) throw CloudException(values['error_description']!);
+      if (values['access_token'] == null || values['refresh_token'] == null) return;
+      if (syncing) throw const CloudException('Wait for the current sync, then reopen the email link.');
+      final prior = _session;
+      _session = {'access_token': values['access_token'], 'refresh_token': values['refresh_token'],
+        'expires_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 + (int.tryParse(values['expires_in'] ?? '') ?? 3600)};
+      try {
+        final user = await _http('GET', '/auth/v1/user');
+        await _saveSession({..._session!, 'user': user});
+      } catch (_) { _session = prior; rethrow; }
+      profile = null; receipts.clear();
+      recoveryRequested = values['type'] == 'recovery';
+      await loadProfile();
+      notifyListeners();
+    } catch (e) { syncError = 'Email link could not be used: $e'; notifyListeners(); }
+  }
+  Future<void> updateRecoveredPassword(String password) async {
+    await _http('PUT', '/auth/v1/user', body: {'password': password});
+    recoveryRequested = false;
     notifyListeners();
   }
 
@@ -90,7 +132,7 @@ class CloudService extends ChangeNotifier {
   }
 
   Future<String> authenticate(String email, String password, {bool create = false}) async {
-    final data = await _http('POST', create ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password',
+    final data = await _http('POST', create ? '/auth/v1/signup?redirect_to=io.terrastep.app%3A%2F%2Flogin-callback%2F' : '/auth/v1/token?grant_type=password',
         authenticated: false, body: {'email': email.trim(), 'password': password});
     if (data is Map && data['access_token'] != null) {
       await _saveSession(Map<String, dynamic>.from(data));
@@ -102,7 +144,7 @@ class CloudService extends ChangeNotifier {
   }
 
   Future<void> requestRecovery(String email) async {
-    await _http('POST', '/auth/v1/recover', authenticated: false, body: {'email': email.trim()});
+    await _http('POST', '/auth/v1/recover?redirect_to=io.terrastep.app%3A%2F%2Flogin-callback%2F', authenticated: false, body: {'email': email.trim()});
   }
   Future<void> confirmRecovery(String email, String code, String password) async {
     final data = await _http('POST', '/auth/v1/verify', authenticated: false,

@@ -53,12 +53,25 @@ class WalkRecorderService : Service() {
     private val activePolylines = mutableListOf<MutableList<List<Double>>>()
 
     private var tickerJob: Job? = null
+    @Volatile private var recovering = true
 
     override fun onCreate() {
         super.onCreate()
         instance = this
         db = TerrastepDatabase.getInstance(this)
         createNotificationChannel()
+        // Recover only durable checkpoints; never infer movement after process death.
+        serviceScope.launch {
+            try {
+                db.walkDao().getAllSessions().filter { it.status != "COMPLETED" }.forEach { old ->
+                    val points = db.walkDao().getTrackPointsForSession(old.sessionId)
+                    val recovered = old.copy(status = "COMPLETED", title = old.title + " [interrupted]",
+                        endTimeUtcMs = old.startTimeUtcMs + old.elapsedDurationMs)
+                    val file = GpxFileWriter.writeSessionGpx(this@WalkRecorderService, recovered, points)
+                    db.walkDao().upsertSession(recovered.copy(gpxFilePath = file.absolutePath))
+                }
+            } finally { recovering = false }
+        }
 
         stepManager = StepCounterManager(this) { steps, _, cadence ->
             currentCadenceSpm = cadence
@@ -98,7 +111,8 @@ class WalkRecorderService : Service() {
     }
 
     fun startWalk(): Map<String, Any?> {
-        if (status == "RECORDING" || status == "PAUSED") {
+        check(!recovering) { "Restoring saved walks. Try again in a moment." }
+        if (status != "IDLE") {
             return buildTelemetryPayload()
         }
         val sessionId = UUID.randomUUID().toString()
@@ -178,6 +192,7 @@ class WalkRecorderService : Service() {
     }
 
     suspend fun finishWalk(): Map<String, Any?> {
+        if (status == "SAVING") return emptyMap()
         val sessionId = currentSessionId ?: return emptyMap()
         val nowElapsed = SystemClock.elapsedRealtime()
         if (status == "RECORDING") {
@@ -187,12 +202,14 @@ class WalkRecorderService : Service() {
         val movingMs = accumulatedMovingMsBeforePause
         val finalSteps = stepManager.getCurrentSessionSteps()
 
-        status = "IDLE"
+        status = "SAVING"
         tickerJob?.cancel()
         stepManager.stopSession()
         locationManager.stopTracking()
 
-        val result = withContext(Dispatchers.IO) {
+        // Drain already-captured checkpoints/points before the terminal record.
+        serviceScope.coroutineContext[Job]?.children?.toList()?.joinAll()
+        val result = try { withContext(Dispatchers.IO) {
             val points = db.walkDao().getTrackPointsForSession(sessionId)
             val completedEntity = WalkSessionEntity(
                 sessionId = sessionId,
@@ -208,6 +225,7 @@ class WalkRecorderService : Service() {
                 gpxFilePath = null,
                 status = "COMPLETED"
             )
+            db.walkDao().upsertSession(completedEntity)
             val gpxFile = GpxFileWriter.writeSessionGpx(this@WalkRecorderService, completedEntity, points)
             val finalEntity = completedEntity.copy(gpxFilePath = gpxFile.absolutePath)
             db.walkDao().upsertSession(finalEntity)
@@ -220,11 +238,12 @@ class WalkRecorderService : Service() {
                 "gpxFilePath" to gpxFile.absolutePath,
                 "pointCount" to points.size
             )
+        } } finally {
+            currentSessionId = null
+            status = "IDLE"
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            broadcastTelemetry()
         }
-
-        currentSessionId = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        broadcastTelemetry()
         return result
     }
 
@@ -312,10 +331,8 @@ class WalkRecorderService : Service() {
             hexCellId = ""
         )
 
-        serviceScope.launch {
-            db.walkDao().insertTrackPoint(pointEntity)
-            persistSessionCheckpoint()
-        }
+        serviceScope.launch { db.walkDao().insertTrackPoint(pointEntity) }
+        persistSessionCheckpoint()
         broadcastTelemetry()
     }
 
@@ -329,9 +346,7 @@ class WalkRecorderService : Service() {
         }
         val elapsedMs = (nowElapsed - startElapsedRealtimeMs).coerceAtLeast(0L)
 
-        serviceScope.launch {
-            db.walkDao().upsertSession(
-                WalkSessionEntity(
+        val checkpoint = WalkSessionEntity(
                     sessionId = sessionId,
                     title = sessionTitle,
                     startTimeUtcMs = startTimeUtcMs,
@@ -345,8 +360,8 @@ class WalkRecorderService : Service() {
                     gpxFilePath = null,
                     status = status
                 )
-            )
-        }
+        serviceScope.launch { db.walkDao().checkpoint(checkpoint.sessionId, checkpoint.elapsedDurationMs,
+            checkpoint.movingDurationMs, checkpoint.totalSteps, checkpoint.totalDistanceMeters, checkpoint.status) }
     }
 
     private fun startTicker() {
@@ -354,7 +369,8 @@ class WalkRecorderService : Service() {
         tickerJob = serviceScope.launch(Dispatchers.Main) {
             while (isActive && (status == "RECORDING" || status == "PAUSED")) {
                 broadcastTelemetry()
-                delay(1000L)
+                persistSessionCheckpoint()
+                delay(10000L)
             }
         }
     }
@@ -429,6 +445,9 @@ class WalkRecorderService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(pendingIntent)
+            .addAction(android.R.drawable.ic_media_pause, "Finish walk", PendingIntent.getService(
+                this, 1, Intent(this, WalkRecorderService::class.java).setAction("FINISH_WALK"),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .build()
     }
 
@@ -442,6 +461,26 @@ class WalkRecorderService : Service() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(channel)
         }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "FINISH_WALK") {
+            // Not a child of serviceScope: finishWalk drains its persistence jobs.
+            CoroutineScope(Dispatchers.Main).launch {
+                try { finishWalk() } catch (_: Exception) {
+                    // Local checkpoint/summary remains available for later GPX regeneration.
+                }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        locationManager.stopTracking()
+        stepManager.stopSession()
+        tickerJob?.cancel()
+        instance = null
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

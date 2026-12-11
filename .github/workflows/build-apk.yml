@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check milestone scope
+      - name: Check real-data and native compatibility guardrails
         run: python3 scripts/check_milestone_scope.py
 
       - name: Verify Mapbox build configuration
@@ -58,8 +58,19 @@ jobs:
           fi
           exit "$result"
 
+      - name: Validate pilot cell operator tools
+        run: |
+          npm ci --prefix tools/pilot-cells --ignore-scripts --no-audit --no-fund
+          npm test --prefix tools/pilot-cells
+
       - name: Flutter widget tests
         run: flutter test
+
+      - name: Upload real UI previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: terrastep-ui-previews
+          path: previews/*.png
 
       - name: Build ARM64 APK
         env:
@@ -89,7 +100,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: terrastep-30percent-milestone-apk
+          name: terrastep-pilot-arm64-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Publish installable APK to branch

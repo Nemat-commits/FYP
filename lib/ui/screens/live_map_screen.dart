@@ -153,6 +153,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       await map.style.addSource(GeoJsonSource(id: 'pilot-territory', data: jsonEncode({'type':'FeatureCollection','features':[]})));
       await map.style.addLayer(FillLayer(id: 'pilot-fill', sourceId: 'pilot-territory', fillColor: 0xFF12936B, fillOpacity: 0.22));
       await map.style.addLayer(LineLayer(id: 'pilot-outline', sourceId: 'pilot-territory', lineColor: 0xFF79E4B5, lineWidth: 1.5));
+      await map.style.setStyleLayerProperty('pilot-fill', 'fill-color', ['case', ['==', ['get','mine'], true], '#12936B', ['==', ['get','owned'], true], '#C69845', '#71867C']);
       _layersInitialized = true;
       await _loadTerritory();
       await _updateMapLayersAndCamera(_telemetry);

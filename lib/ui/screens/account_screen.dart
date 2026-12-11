@@ -3,7 +3,8 @@ import '../../core/design.dart';
 import '../../services/cloud_service.dart';
 
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key});
+  const AccountScreen({super.key, this.recoverySession = false});
+  final bool recoverySession;
   @override State<AccountScreen> createState() => _AccountScreenState();
 }
 class _AccountScreenState extends State<AccountScreen> {
@@ -20,7 +21,10 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       final cloud = CloudService.instance;
       String message;
-      if (_recover && !_sent) {
+      if (widget.recoverySession) {
+        await cloud.updateRecoveredPassword(_password.text);
+        message = 'Password updated.';
+      } else if (_recover && !_sent) {
         await cloud.requestRecovery(_email.text);
         _sent = true;
         message = 'Recovery email requested. Enter its one-time code, or copy the recovery link from the email and paste it below without opening it. Never share it.';
@@ -39,26 +43,26 @@ class _AccountScreenState extends State<AccountScreen> {
     appBar: AppBar(title: const Text('Your account')),
     body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560),child: ListView(
       padding: const EdgeInsets.all(24),children: [
-        PageIntro(eyebrow: 'Terrastep / Private by default',title: _recover ? 'Find your way back.' : _create ? 'A fresh path.' : 'Welcome back.',
+        PageIntro(eyebrow: 'Terrastep / Private by default',title: (_recover || widget.recoverySession) ? 'Find your way back.' : _create ? 'A fresh path.' : 'Welcome back.',
           subtitle: 'Keep your walks private. Join the local competition only when you choose.'),
         GlassPanel(child: Form(key: _form,child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
-          TextFormField(controller: _email,keyboardType: TextInputType.emailAddress,autofillHints: const [AutofillHints.email],
+          if (!widget.recoverySession) TextFormField(controller: _email,keyboardType: TextInputType.emailAddress,autofillHints: const [AutofillHints.email],
             decoration: const InputDecoration(labelText: 'Email'),validator: (s) => s != null && RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(s.trim()) ? null : 'Enter a valid email'),
           const SizedBox(height: 16),
-          if (!_recover || _sent) ...[
+          if (widget.recoverySession || !_recover || _sent) ...[
             if (_recover) ...[
               TextFormField(controller: _code,decoration: const InputDecoration(labelText: 'Recovery code or copied link'),validator: (s) => s == null || s.trim().isEmpty ? 'Enter the recovery code' : null),
               const SizedBox(height: 16),
             ],
             TextFormField(controller: _password,obscureText: true,autofillHints: [_create || _recover ? AutofillHints.newPassword : AutofillHints.password],
-              decoration: InputDecoration(labelText: _recover ? 'New password' : 'Password'),
+              decoration: InputDecoration(labelText: (_recover || widget.recoverySession) ? 'New password' : 'Password'),
               validator: (s) => s == null || s.length < 8 ? 'Use at least 8 characters' : null),
             const SizedBox(height: 16),
           ],
           if (_message != null) Padding(padding: const EdgeInsets.only(bottom: 16),child: Text(_message!,semanticsLabel: _message)),
-          FilledButton(onPressed: _busy ? null : _submit,child: Text(_busy ? 'Please wait…' : _recover ? (_sent ? 'Reset password' : 'Send recovery email') : _create ? 'Create account' : 'Sign in')),
-          TextButton(onPressed: _busy ? null : () => setState(() { _recover = false; _create = !_create; _message = null; }),child: Text(_create ? 'Already have an account? Sign in' : 'New here? Create an account')),
-          TextButton(onPressed: _busy ? null : () => setState(() { _recover = !_recover; _sent = false; _message = null; }),child: Text(_recover ? 'Back to sign in' : 'Forgot password?')),
+          FilledButton(onPressed: _busy ? null : _submit,child: Text(_busy ? 'Please wait…' : widget.recoverySession ? 'Set new password' : _recover ? (_sent ? 'Reset password' : 'Send recovery email') : _create ? 'Create account' : 'Sign in')),
+          if (!widget.recoverySession) TextButton(onPressed: _busy ? null : () => setState(() { _recover = false; _create = !_create; _message = null; }),child: Text(_create ? 'Already have an account? Sign in' : 'New here? Create an account')),
+          if (!widget.recoverySession) TextButton(onPressed: _busy ? null : () => setState(() { _recover = !_recover; _sent = false; _message = null; }),child: Text(_recover ? 'Back to sign in' : 'Forgot password?')),
         ]))),
         const SizedBox(height: 20),
         const Text('Cloud sync stores activity totals privately. Competition is an adult pilot, not proof of ownership of real land. Never enter unsafe or restricted areas to play.'),

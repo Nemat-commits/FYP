@@ -52,7 +52,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
         GlassPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[Icon(Icons.workspace_premium_outlined,color:Theme.of(context).colorScheme.primary),const SizedBox(width:12),Expanded(child:Text(previous?'Previous season':'Season ${((data?['season'] as num?)?.toInt()??0)+1}',style:Theme.of(context).textTheme.titleLarge))]),
           const SizedBox(height:12),const Text('28-day seasons · 7-day rolling influence\nPublic changes delayed at least 30 minutes'),
-          const SizedBox(height:12),Wrap(spacing:8,children:[ChoiceChip(label:const Text('Territory'),selected:!weekly,onSelected:(_)=>setState(()=>weekly=false)),ChoiceChip(label:const Text('This week'),selected:weekly,onSelected:(_)=>setState(()=>weekly=true)),ChoiceChip(label:const Text('Previous season'),selected:previous,onSelected:(v){setState(()=>previous=v);_load();})]),
+          const SizedBox(height:12),Wrap(spacing:8,children:[ChoiceChip(label:const Text('Territory'),selected:!weekly,onSelected:(_)=>setState(()=>weekly=false)),ChoiceChip(label:const Text('This week'),selected:weekly,onSelected:(_){setState((){weekly=true;previous=false;});_load();}),ChoiceChip(label:const Text('Previous season'),selected:previous,onSelected:(v){setState((){previous=v;weekly=false;});_load();})]),
         ])),const SizedBox(height:20),
         if(loading)const LinearProgressIndicator(),
         if(error!=null)Card(child:ListTile(title:Text(error!),trailing:IconButton(tooltip:'Retry',icon:const Icon(Icons.refresh),onPressed:_load))),
