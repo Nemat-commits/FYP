@@ -129,6 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ListTile(leading: const Icon(Icons.person_outline),title: Text(cloud.email ?? 'Private on this phone'),subtitle: Text(cloud.signedIn ? 'Email account • private fitness' : 'Sign in to back up new walks'),
           onTap: _busy ? null : () async { if(cloud.signedIn){await _editProfile();return;} await Navigator.push(context,MaterialPageRoute<void>(builder: (_) => const AccountScreen())); if(mounted) setState((){}); }),
         if(cloud.signedIn) ...[
+          ListTile(leading: const Icon(Icons.link),title: const Text('Link Google account'),subtitle: const Text('Add Google as a sign-in method for this account'),onTap: _busy ? null : () => _run(() => cloud.continueWithGoogle(link: true))),
           ListTile(leading: const Icon(Icons.edit_outlined),title: const Text('Nickname, goal & weight'),onTap: _busy ? null : _editProfile),
           SwitchListTile(title: const Text('Local competition'),subtitle: const Text('Separate opt-in. Adults only. No public routes.'),value: cloud.ranked,onChanged: _busy ? null : (v) => _run(() => _competition(v))),
           ListTile(leading: const Icon(Icons.shield_outlined),title: const Text('Private exclusion zones'),subtitle: const Text('Suggested radius: 300 m around sensitive places'),onTap: _busy ? null : _zones),

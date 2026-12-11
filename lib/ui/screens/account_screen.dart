@@ -15,7 +15,24 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _agree = false;
   bool _create = false, _recover = false, _busy = false, _sent = false;
   String? _message;
-  @override void dispose() { _email.dispose(); _password.dispose(); _code.dispose(); super.dispose(); }
+  @override void initState() {
+    super.initState();
+    CloudService.instance.addListener(_accountChanged);
+  }
+  void _accountChanged() {
+    if (mounted && !_busy && CloudService.instance.signedIn && !widget.recoverySession) {
+      Navigator.maybePop(context);
+    }
+  }
+  Future<void> _google() async {
+    setState(() { _busy = true; _message = null; });
+    try {
+      await CloudService.instance.continueWithGoogle();
+      if (mounted) setState(() => _message = 'Continue in your browser. You can return here to use email instead.');
+    } catch (e) { if (mounted) setState(() => _message = '$e'); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override void dispose() { CloudService.instance.removeListener(_accountChanged); _email.dispose(); _password.dispose(); _code.dispose(); super.dispose(); }
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     if (_create && !_recover && !widget.recoverySession && !_agree) { setState(() => _message='Please read and accept the pilot notice.'); return; }
@@ -47,6 +64,10 @@ class _AccountScreenState extends State<AccountScreen> {
       padding: const EdgeInsets.all(24),children: [
         PageIntro(eyebrow: 'Terrastep / Private by default',title: (_recover || widget.recoverySession) ? 'Reset password' : _create ? 'Create account' : 'Sign in',
           subtitle: 'Private activity backup. Optional local competition.'),
+        if (!_recover && !widget.recoverySession) ...[
+          OutlinedButton(onPressed: _busy ? null : _google, child: const Text('Continue with Google')),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 16),child: Center(child: Text('or use email'))),
+        ],
         GlassPanel(child: Form(key: _form,child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
           if (!widget.recoverySession) TextFormField(controller: _email,keyboardType: TextInputType.emailAddress,autofillHints: const [AutofillHints.email],
             decoration: const InputDecoration(labelText: 'Email'),validator: (s) => s != null && RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(s.trim()) ? null : 'Enter a valid email'),

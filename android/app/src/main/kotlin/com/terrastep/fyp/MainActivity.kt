@@ -61,6 +61,27 @@ class MainActivity : FlutterActivity() {
                         intent?.data = null
                         result.success(link)
                     }
+                    "prepareGoogleAuth" -> {
+                        try {
+                            val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+                            val flags = android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+                            val verifier = android.util.Base64.encodeToString(bytes, flags)
+                            val challenge = android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)), flags)
+                            val pending = org.json.JSONObject().put("verifier", verifier).put("created", System.currentTimeMillis()).put("owner", call.argument<String>("owner"))
+                            com.terrastep.fyp.security.SessionVault(this, "oauth_pending").write(pending.toString())
+                            result.success(challenge)
+                        } catch (_: Exception) { result.error("OAUTH", "Could not secure Google sign-in", null) }
+                    }
+                    "readGoogleAuth" -> result.success(com.terrastep.fyp.security.SessionVault(this, "oauth_pending").read())
+                    "clearGoogleAuth" -> { com.terrastep.fyp.security.SessionVault(this, "oauth_pending").write(null); result.success(null) }
+                    "openGoogleAuth" -> {
+                        try {
+                            val uri = android.net.Uri.parse(call.argument<String>("url") ?: "")
+                            require(uri.scheme == "https" && uri.host == "iaoqwxcyjkpvpqwoszih.supabase.co" && uri.path?.startsWith("/auth/v1/") == true)
+                            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+                            result.success(null)
+                        } catch (_: Exception) { result.error("OAUTH", "Could not open a browser for Google sign-in", null) }
+                    }
                     "readAuthSession" -> result.success(com.terrastep.fyp.security.SessionVault(this).read())
                     "writeAuthSession" -> {
                         try {

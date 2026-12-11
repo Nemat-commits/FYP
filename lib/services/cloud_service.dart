@@ -52,13 +52,63 @@ class CloudService extends ChangeNotifier {
     } on PlatformException { /* No link or platform unavailable. */ }
     on MissingPluginException { /* Not running on Android. */ }
   }
+  Future<void> continueWithGoogle({bool link = false}) async {
+    if (syncing) throw const CloudException('Wait for sync to finish before changing sign-in methods.');
+    if (link && !signedIn) throw const CloudException('Sign in before linking Google.');
+    final settings = await _http('GET', '/auth/v1/settings', authenticated: false);
+    if (settings is! Map || (settings['external'] as Map?)?['google'] != true) {
+      throw const CloudException('Google sign-in is not configured yet. Use email for now.');
+    }
+    final challenge = await _vault.invokeMethod<String>('prepareGoogleAuth', {'owner': link ? userId : null});
+    if (challenge == null) throw const CloudException('Could not prepare secure Google sign-in.');
+    final query = Uri(queryParameters: {
+      'provider': 'google', 'redirect_to': 'io.terrastep.app://login-callback/',
+      'code_challenge': challenge, 'code_challenge_method': 's256',
+      'prompt': 'select_account',
+    }).query;
+    try {
+      String url = '$baseUrl/auth/v1/authorize?$query';
+      if (link) {
+        final data = await _http('GET', '/auth/v1/user/identities/authorize?$query');
+        url = (data as Map)['url'] as String;
+      }
+      await _vault.invokeMethod('openGoogleAuth', {'url': url});
+    } catch (_) { await _vault.invokeMethod('clearGoogleAuth'); rethrow; }
+  }
+
+  Future<void> _exchangeGoogleCode(String code) async {
+    final raw = await _vault.invokeMethod<String>('readGoogleAuth');
+    if (raw == null) throw const CloudException('Google sign-in expired. Please start again.');
+    final pending = jsonDecode(raw) as Map;
+    if (DateTime.now().millisecondsSinceEpoch - (pending['created'] as num).toInt() > 600000 || pending['owner'] != null && pending['owner'] != userId) {
+      await _vault.invokeMethod('clearGoogleAuth');
+      throw const CloudException('Google sign-in expired or the account changed. Start again.');
+    }
+    final data = Map<String,dynamic>.from(await _http('POST', '/auth/v1/token?grant_type=pkce', authenticated: false,
+      body: {'auth_code': code, 'code_verifier': pending['verifier']}) as Map);
+    if (pending['owner'] != null && (data['user'] as Map?)?['id'] != pending['owner']) {
+      throw const CloudException('Google linking returned a different account. Your account was not switched.');
+    }
+    await _saveSession(data);
+    await _vault.invokeMethod('clearGoogleAuth');
+    profile = null; receipts.clear(); achievements.clear();
+    await loadProfile();
+    unawaited(sync());
+  }
+
   Future<void> handleAuthLink(String link) async {
     if (_lastAuthLink == link) return;
     final uri = Uri.tryParse(link);
     if (uri == null || uri.scheme != 'io.terrastep.app' || uri.host != 'login-callback') return;
     _lastAuthLink = link;
     try {
-      final values = Uri.splitQueryString(uri.fragment);
+      final values = {...uri.queryParameters, ...Uri.splitQueryString(uri.fragment)};
+      if (values['code'] != null) {
+        if (syncing) throw const CloudException('Wait for sync, then retry Google sign-in.');
+        await _exchangeGoogleCode(values['code']!);
+        notifyListeners();
+        return;
+      }
       if (values['error_description'] != null) throw CloudException(values['error_description']!);
       if (values['access_token'] == null || values['refresh_token'] == null) return;
       if (syncing) throw const CloudException('Wait for the current sync, then reopen the email link.');
@@ -73,7 +123,7 @@ class CloudService extends ChangeNotifier {
       recoveryRequested = values['type'] == 'recovery';
       await loadProfile();
       notifyListeners();
-    } catch (e) { syncError = 'Email link could not be used: $e'; notifyListeners(); }
+    } catch (e) { _lastAuthLink = null; syncError = 'Sign-in link could not be used: $e'; notifyListeners(); }
   }
   Future<void> updateRecoveredPassword(String password) async {
     await _http('PUT', '/auth/v1/user', body: {'password': password});

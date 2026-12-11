@@ -13,6 +13,17 @@ Use email verification, email/password login, refresh rotation and the Android r
 
 The mobile callback uses implicit email sessions with user validation against Auth and Keystore persistence. A verified HTTPS App Link / PKCE flow and an external security review are commercial hardening gates; custom URI schemes are not exclusive to one Android app.
 
+## Google sign-in and account linking
+The app provides Continue with Google and Settings → Link Google account. Browser authorization uses S256 PKCE with a cryptographically random verifier in a separate Android Keystore-encrypted vault, a ten-minute local expiry, and an owner check for linking. No Google client secret is shipped in Android. Email remains available independently.
+
+The live Auth configuration was inspected: Google is **disabled**, its client ID is absent, and manual identity linking is disabled. These cannot be fixed by inventing credentials. A project owner must configure the following in their own dashboards (never send secrets in chat):
+1. In Google Cloud, create/configure an OAuth consent screen for Terrastep. Use an **OAuth web application** client for the Supabase browser flow; configure the authorized redirect URI `https://iaoqwxcyjkpvpqwoszih.supabase.co/auth/v1/callback`.
+2. Add the client ID and secret to Supabase Authentication → Sign In / Providers → Google and enable it. While Google's consent screen is in testing, add the intended test accounts.
+3. Enable Supabase's manual identity linking setting for the explicit Link Google account feature. Keep the app redirect allowlist restricted to `io.terrastep.app://login-callback/`.
+4. Verify a new Google sign-in, browser cancellation, app restart during authorization and linking from an existing email account. Linking must retain the same user ID and private history. Do not unlink an account's last working sign-in method. Automatic same-email linking is governed by Supabase, not a client-side merge.
+
+Until configured, the Google button explains that the provider is unavailable and offers email instead; it never claims a successful login. Provider setup and inbox delivery are external prerequisites, not completed tests. No new service or paid plan was purchased.
+
 ## Safe-cell review
 1. Review public walking corridors with local participants. Check access permission, road crossings, homes, sensitive sites, opening hours and exclusions. H3 geometry is not proof that a place is safe or public.
 2. Draw a GeoJSON Polygon for a candidate area. Never use a person's recorded route/home as the review input.

@@ -11,8 +11,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Tokens never enter Flutter preferences or logs; Android Keystore owns the key. */
-class SessionVault(context: Context) {
-    private val preferences = context.getSharedPreferences("auth_vault", Context.MODE_PRIVATE)
+class SessionVault(context: Context, namespace: String = "auth_vault") {
+    private val preferences = context.getSharedPreferences(namespace, Context.MODE_PRIVATE)
     private val alias = "terrastep.auth.v1"
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
