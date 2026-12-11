@@ -1,0 +1,1044 @@
+Research checked 3 October 2026 1
+Research and recommendations for an Android fitness territory game
+Prepared for the Terrastep project team | 3 October 2026 | Version 1.0
+Terrastep is technically feasible as an Android walking game and a strong final year project. A commercial
+release is feasible only after proving tracking reliability, safe local competition, privacy protections, and repeat
+use in a concentrated pilot. The strongest product is a dependable fitness companion whose territory game
+makes a manageable walk feel meaningful.
+The recommended first release combines explicit Start and Stop walks, a private fitness history,
+server-verified territory contributions, local leagues, and a restrained professional interface. Estimated
+calories remain personal information. Territory is earned from verified movement, with limits that prevent
+unlimited exercise from becoming the only winning strategy.
+This report provides the product specification, prototype game rules, architecture, data model, privacy design,
+performance targets, budget model, delivery plan, and launch decisions. It evaluates the supplied proposal; it
+is not an audit of an APK, source repository, or measured production system. The reported 8.5 percent
+battery drain per hour is a baseline to reproduce, not a verified result.
+Decision: build a carefully scoped three-student FYP, validate it with adults in Abbottabad, and fund
+commercial expansion only after the pilot meets the gates in this report. A worldwide grid can exist from day
+one; worldwide competition, moderation, and operations should expand gradually.
+Important distinction: sourced facts carry reference numbers. Game parameters, budgets, deadlines, and
+release thresholds are proposed engineering or product assumptions unless explicitly identified as vendor
+facts. They must be tested. No credible plan can guarantee zero shortcomings, perfect cheat prevention, zero
+battery cost, or commercial success.
+Terrastep Product and Technical 
+Plan 
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 2
+Contents
+Start with Sections 1 to 4 for the product decision. Sections 8 to 19 specify the game and engineering. Sections 20 to 27
+cover operations, costs, delivery and launch gates.
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 31 Executive decisions
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 42 Competitive position and product opportunity
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 53 Health motivation and evidence
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 64 Product scope and release boundaries
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 75 Onboarding and permissions
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 86 Screens and everyday behavior
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 97 Visual design specification
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 108 The core game loop
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 119 Proposed scoring rules
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1210 Worked examples and game simulation
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1311 Maps and geographic design
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1412 Fitness calculations and data quality
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1513 Android tracking and battery strategy
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1614 System architecture
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1715 Data model and access boundaries
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1816 API contracts and session lifecycle
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1917 Authoritative referee and consistency
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2018 Anti cheat and degraded device handling
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2119 Location privacy and personal safety
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2220 Professional operations and store readiness
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2321 Quality gates and verification plan
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2422 Budget assumptions and traffic model
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2523 Operating costs and build budget
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2624 Monetization and commercial viability
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2725 Three student delivery plan
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2826 Pilot study and launch decisions
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 2927 Risks and first implementation decisions
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 30Sources 1 to 10
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 31Sources 11 to 20
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 32Sources 21 to 30
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 33Sources 31 to 40
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 3
+1 Executive decisions
+The concept should move forward, with six changes before implementation becomes expensive.
+Decision Recommended direction Reason
+Competitive reward Verified outdoor moving minutes Calories vary with weight and estimation; they are unsuitable currency.
+Tracking model User starts a visible tracking session Predictable consent, battery use, and Android behavior.
+Initial audience Adult casual walkers in a small local pilot One coherent activity mode and enough nearby opponents.
+Game motivation Achievements, friendly rivalry, seasons, rest Durable motivation needs more than fear of losing land.
+First navigation Start, League, Me A nonfunctional Market tab reduces clarity. Keep its academic demo behind a flag.
+Technical base Flutter UI plus native Kotlin tracker and Postgres referee Reuse the proposed Flutter work while treating sensing as a native reliability problem.
+Feasibility by stage. A 16-week academic build is plausible for three students working consistently with an
+existing Flutter foundation. It should demonstrate one reliable walking loop, not every future business feature.
+A public Android beta needs additional device testing, legal review, moderation, support, security work, and
+operating funds. Allow approximately 6 to 12 months from a weak or unverified prototype to a dependable
+commercial beta; the pilot evidence, not the calendar, decides readiness.
+The most important unknowns are behavioral. Will local users return after the novelty wears off? Does
+losing a cell encourage another walk or make them quit? Can beginners compete with enthusiasts? Do
+participants feel safe showing any territory publicly? These questions matter as much as framework choice.
+Go first on reliability. A beautiful map with missing walks loses trust quickly. Prioritize correct recording,
+clear pending and verified states, a useful personal history, and one satisfying first claim. Add richer
+cosmetics, teams, stories, and commerce after these foundations work.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 4
+2 Competitive position and product opportunity
+Territory fitness is an existing category. Stride promotes walking and running competition over territory; Run
+An Empire combines real movement with an empire game. CityStrides rewards exploration through street
+completion. Running Empire also advertises H3 cells, decay, and crests. Terrastep must not claim that
+territorial walking or its hexagon implementation is unique. [S01] [S02] [S03] [S36]
+Reference What to learn Terrastep response
+Stride Local competition and repeated activity Make rules understandable and new players competitive.
+Run An Empire Identity and progression beyond raw numbers Kingdom naming, seasonal records, earned cosmetics.
+CityStrides Exploration can motivate without head-to-head conflict Offer a private exploration path alongside leagues.
+Nike Run Club Guided activity and a clear fitness experience Calm hierarchy, encouraging language, simple live stats.
+ASICS Runkeeper Recording, goals, and training utility Reliable sessions and understandable progress charts.
+Strava Social fitness and privacy expectations Strong visibility controls and honest disclosure of inference risks.
+These comparisons describe product features, not verified market share, revenue, or user satisfaction. Nike,
+Runkeeper, and Strava are experience benchmarks; matching their entire feature sets would overwhelm this
+project. [S04] [S05] [S06]
+Recommended position: a privacy-conscious neighborhood walking game that runs well on ordinary
+Android phones, gives beginners achievable competition, and makes each walk useful even when no territory
+changes hands. English and Urdu support, dependable low-connectivity operation, and carefully validated
+local routes could create practical differentiation in the initial market. These are hypotheses to validate with
+users, not proven competitive advantages.
+Do not compete on feature count. A broad empty map, many badges, an AI coach, AR, and a marketplace
+do not compensate for inaccurate sessions or an unfair game. The defensible assets are reliable sensing
+across the actual device fleet, a balanced ruleset, trusted local communities, and operational knowledge
+about safe play.
+Before investing in branding, check the Terrastep name, domains, app-store names, and relevant
+trademarks. Do not copy competitor artwork, screen layouts, proprietary map data, or marketing language.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 5
+3 Health motivation and evidence
+Physical inactivity is a meaningful problem: WHO reports that 31 percent of adults did not meet
+recommended activity levels in the underlying global estimates. Its guidance also recognizes that any activity
+can help and that circumstances affect access to safe movement. Avoid presenting inactivity as laziness or a
+character defect. [S07]
+Gamification studies support testing rewards and social incentives, but they do not establish that Terrastep
+will improve health or retain people indefinitely. In the STEP UP randomized trial of 602 US adults, the
+competition group increased daily steps by an adjusted 920 versus control during the 24-week intervention;
+the follow-up difference was smaller. A separate observational Pokemon GO study found an initial increase
+that was no longer statistically significant by week six. These populations and designs differ from Terrastep's
+market. A step increase is not proof of clinical benefit or lasting consumer demand. [S08] [S37]
+A better motivation loop
+1. Choose: the person sets a comfortable goal, such as a short walk on three days this week.
+2. Move: the phone records quietly, with optional audio or haptic feedback.
+3. Understand: the summary explains personal progress and verified territory contributions.
+4. Belong: a local league or cooperative challenge adds social meaning.
+5. Return: a new season, exploration task, or personal best supplies a reason to come back.
+A walk without a capture still earns personal progress. A week with rest still counts as a successful week
+when the person's chosen plan was met. Show weekly consistency rather than making an unbroken daily
+streak the main measure of worth.
+Healthy engagement requirements
+Use reminders only with permission, allow quiet hours, and default to a low frequency. Avoid messages such
+as “Your neighbor is stealing your land right now.” Prefer a scheduled recap: “Your neighborhood changed
+this week. Explore when it suits you.” Do not publish weight, calorie targets, inactivity labels, or a precise
+last-active time.
+Start with adults. Offer private solo play, hideable calories, flexible goals, and an easy competition pause.
+Never sell protection from inactivity or require extra exercise to avoid a financial loss. Weather, illness, injury,
+exams, work, caregiving, and access constraints are legitimate reasons to pause.
+Keep general activity education separate from medical advice. Walking is one component of health;
+Terrastep should not promise treatment, weight loss, or replacement of strength training or clinical care.
+Accessibility to wheeling and other movement requires its own sensing validation and scoring mode, rather
+than pretending step-based verification includes everyone.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 6
+4 Product scope and release boundaries
+Capability FYP and closed pilot After evidence of demand
+Identity Email authentication, nickname, avatar, delete account Additional sign-in methods, account recovery improvements
+Activity Explicit outdoor walks, offline queue, history Running league, validated wheeling, wearables
+Fitness Time, distance, steps, estimated active calories Health Connect integration and advanced comparisons
+Territory H3 cells, verified ownership, names, colors Team regions and community events
+Competition Local weekly board and 28-day seasons More cities, carefully tested league divisions
+Trust Private mode, safety masks, report and block, admin tools Larger moderation operation and independent security testing
+Commerce Disabled demonstration screen if academically required Optional cosmetics or local sponsor offers
+P0 means necessary for the pilot. Track, save, sync, verify, explain, protect, and recover. Password or
+email recovery, privacy controls, data deletion, error states, and moderation are product functionality, not
+last-minute paperwork.
+P1 follows reliable pilot operation. Friends or small teams, richer season summaries, optional
+health-platform import, bilingual refinement, audio cues, and improved accessibility can follow. Each addition
+must preserve battery and fairness budgets.
+P2 is deferred. iOS, live payments, public chat, direct messaging, real-time opponent tracking, cash prizes,
+AR, generative coaching, nutritional marketplaces, and tradable land create substantial additional obligations.
+Do not put their buttons into the consumer navigation before they work.
+Geographic rollout
+The H3 index can address worldwide coordinates. Initially enable ranked play only inside reviewed
+Abbottabad pilot areas. Outside those areas, provide personal tracking and clearly labeled exploration
+without ranked ownership. This is an operational rollout decision, not a technical restriction on the global
+map.
+Select public walking corridors and open recreational spaces with participants, including women and people
+using inexpensive devices. Do not infer that every mapped path is safe, publicly accessible, or open at all
+hours. Review local exclusions and make it easy to report a dangerous cell.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 7
+5 Onboarding and permissions
+Keep the first useful experience short. Explain the concept before collecting sensitive information or
+displaying operating-system prompts.
+Step Screen content Required or optional
+Welcome “Walk your neighborhood. Build your kingdom.” Sign up, log in, preview Preview requires no location
+Account Email verification and understandable terms Required for cloud identity and competition
+Identity Unique nickname, avatar or initials, age eligibility Nickname required; photo optional
+Intent Fitness, exploration, friendly competition; current routine Optional, skippable, editable
+Goal A manageable weekly activity plan Suggested choices; user controls it
+Measurements Weight for calorie estimates; unit preference Optional; omit height unless a later feature needs it
+Visibility Private fitness default; separate public competition opt-in Explain what other people can infer
+First walk Explain location and motion access at the point of use Request only permissions needed for the chosen action
+Ready “You're ready. Your first walk starts whenever you do.” One clear Start button
+Do not require full date of birth, sex, height, weight, a medical history, previous records, contacts, or a profile
+photo just to walk. Collect an appropriate eligibility declaration for an adult pilot; legal review should
+determine the eventual age-assurance method. Optional motivation answers are personal data and must be
+deletable.
+Permission sequencing. Request foreground location when the user taps Start; precise location is
+necessary for ranked cells, while approximate location can support browsing. Explain physical activity access
+separately. Request notification permission with context for session controls and reminders. Do not request
+camera or broad storage permission when the system photo picker will suffice. [S09] [S10]
+When permission is denied, say what still works. “Precise location is off. You can view your history; ranked
+walks need a precise location.” Do not loop prompts, imply permission is mandatory for unrelated screens, or
+automatically redirect to settings.
+Finish account creation without a mandatory walk. Let users edit goals and privacy later. A first-session
+checklist should resolve GPS status, permission status, and offline readiness before recording begins.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 8
+6 Screens and everyday behavior
+Start
+Display a readable map, the user's own location, a GPS quality indicator, selected activity, and a prominent
+Start walk action. A compact sheet explains the nearest eligible cell and why a cell is unavailable. During a
+session, prioritize elapsed moving time, distance, progress, Pause, and Finish. Lock accidental taps and offer
+pocket-friendly audio or haptics. Map browsing must never silently start a GPS workout.
+League
+Show the selected region, season dates, the person's position, nearby rank positions, territory area, and
+weekly eligible movement. Keep the first board local. Explain ranking and refresh times, include a
+private-mode choice, and show no live competitor position, route, exact activity time, or “inactive neighbor”
+label. Empty boards offer solo exploration and a voluntary invitation link.
+Me
+Show nickname and avatar, a private Today, Week, Month, and All time dashboard, activity history, personal
+bests, achievements, and kingdom identity. Distinguish recorded walks from all-day steps; missing data is not
+a measured zero. Show calories as “estimated active kcal,” make the tile hideable, and show an em dash if
+the required weight is absent. Profile editing and account settings remain easy to find.
+Settings and supporting screens
+Provide account and recovery, units and language, appearance and reduced motion, activity permissions,
+notifications and quiet hours, visibility and exclusions, blocked accounts, data export and deletion, help and
+support, community rules, privacy policy, terms, licenses and map attribution, app version, and tracking
+diagnostics. Put the settings icon consistently at the upper right, with a text accessibility label.
+Required states
+Design empty, loading, stale, offline, poor GPS, missing sensor, denied permission, interrupted session,
+account expired, upload pending, verification rejected, deleted account, blocked content, and service outage
+states. “Saved on this phone, waiting to sync” must be different from “Verified.” The map cannot imply
+ownership before the server confirms it.
+A finished walk should show personal totals, accepted and unverified portions, contribution reasons, and any
+actual ownership change. Provide an appeal path for mistaken fraud decisions. No route is public by default;
+sharing an achievement must use a separate preview with location removed.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 9
+7 Visual design specification
+Aim for the clarity of a serious fitness app with a restrained game layer. Use original Terrastep visual assets.
+A quiet map, clear typography, and predictable controls matter more than constant animation.
+Suggested direction. Neutral white or near-black surfaces, a deep green action color, and a limited territory
+palette. Use one type family with a clear size hierarchy, an 8 dp spacing system, and consistent icon
+geometry. Large activity numbers should be readable outdoors. Charts need units, labels, and a text
+summary. Externalize strings from the start; if Urdu ships, test right-to-left layouts with native readers.
+Accessibility. Use at least 48 by 48 dp touch targets on Android. Apply normal-text contrast of at least 4.5:1
+as a design baseline, test dark mode separately, support large text and TalkBack, and respect
+reduced-motion settings. These are starting design constraints, not a claim that the app has passed an
+accessibility audit. [S11] [S12]
+Territory distinction. Let people choose a kingdom color from a vetted palette. Add a crest, boundary style,
+and owner label so neighboring players remain distinguishable even when their colors match. Resolve local
+ambiguity with an additional outline or pattern in the viewer's map. Do not promise a globally unique color or
+silently change a user's identity whenever a neighbor moves in.
+Kingdom names. Use a moderated kingdom name applied across the owner's current cells. Optional per-cell
+names can follow once moderation is reliable. A taken cell adopts the new owner's identity; past
+achievements remain in the former owner's private history. A kingdom is a game identity and creates no
+property rights.
+Start Settings
+Start      League      Me
+GPS ready
+Start walk
+League Settings
+Start      League      Me
+Abbottabad pilot
+Season 01  /  Day 8
+1 Pine Crest 0.63 km2
+2 Hill Walkers 0.42 km2
+3 You 0.32 km2
+Updated in scheduled batches
+Me Settings
+Start      League      Me
+Pine Wanderer
+Today    Week    Month
+31 minRecorded moving time
+2.1 km      2,860 steps
+Weekly goal: 2 of 3 walks
+Private activity history
+The wireframes illustrate information hierarchy only. The map is schematic; displayed values are examples.
+Final UI work should produce a clickable prototype, design tokens, component states, dark mode, large-text
+layouts, and a short usability test before implementation.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 10
+8 The core game loop
+Terrastep should reward a walk that the user can repeat next week, rather than maximizing time spent
+exercising today. Keep fitness records and competitive rewards separate: an activity can be useful fitness
+without being eligible to affect land.
+1. The user selects Walk and starts a session from the visible app.
+2. The tracker gathers location and movement evidence while saving it locally.
+3. The app shows provisional progress within eligible H3 cells.
+4. The server validates uploaded evidence, calculates contributions, and updates authoritative ownership.
+5. The user receives a summary and optionally names the kingdom.
+6. A later walk can reinforce or challenge territory, while seasonal records preserve the sense of
+achievement.
+Territory means presence, not arbitrary calories spent elsewhere. Indoor workouts, imported wearable
+records, and manually entered workouts may enrich personal fitness records later, but cannot claim outdoor
+cells without the required location evidence. Otherwise the map stops representing neighborhood exploration
+and becomes an unverifiable calorie contest.
+Rest and seasonal change
+Use a rolling contribution window so no player holds land forever. Preserve permanent badges and a season
+archive even when territory changes. Pause mode silences competitive reminders and preserves personal
+achievements; it does not secretly freeze an owner's advantage over competitors. Test whether normal
+gradual decay is sufficient before adding more complicated shields.
+At the start of each 28-day season, open a fresh competitive ledger and board and preserve identity and
+fitness history. Keep the prior board provisional during its 24-hour upload grace, then archive it. Old-season
+settlement cannot affect new-season territory. Announce this clearly before joining. Do not wipe users'
+recorded walks or earned cosmetics.
+Fairness constraints
+Start with one walking competition. Speed does not multiply points. Daily caps limit extreme volume. League
+changes are restricted during a season; paid products never boost score, waive caps, protect cells, or
+change verification. Better phones must not automatically become stronger players. Slow walking should be
+tested explicitly, and uncertain evidence should be explained rather than silently classified as cheating.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 11
+9 Proposed scoring rules
+The following is a deterministic prototype ruleset, not a scientifically established optimum. Store its
+parameters under an immutable rules version and simulate it before the pilot.
+Parameter Prototype value Purpose
+Competitive activity Verified outdoor walking One testable movement mode
+Base earning 1 point per eligible moving minute Weight-independent and understandable
+Per cell daily cap 6 points Limit farming one small area
+Per user daily cap 45 points across all cells Limit volume advantage; fitness still records afterward
+Contribution lifetime 7 rolling days Allow gradual turnover
+Neutral cell threshold 2 effective points A reachable first capture
+Ownership release Incumbent score below 1 Prevent near-zero permanent ownership
+Takeover margin Greater of 2 points or 20 percent of owner score Reduce flicker
+Offline upload grace 24 hours; never beyond season finalization Permit interruptions without unlimited backdating
+Ranked season 28 days plus 24-hour finalization grace Reset advantage and allow late uploads
+For each accepted contribution j, let p(j) be the credited minutes after caps, and a(j,t) its age in days at time t.
+Calculate:
+S(user, cell, t) = SUM[p(j) * MAX(0, 1 - a(j,t) / 7)]
+Use integer milliseconds and fixed-point micro-points internally. Age is based on accepted activity time,
+bounded by a server-issued session ticket and elapsed-time evidence; the phone's wall clock alone is
+insufficient. Split contributions across cells and day boundaries without counting any second twice. Apply
+daily caps in acceptance order for the FYP, and document that delay can affect which cells receive remaining
+daily credit.
+Evaluation. Serialize accepted batches per affected cell. Recompute scores at acceptance and on hourly
+decay jobs. Release an incumbent below 1; for a neutral cell select the highest eligible score at or above 2.
+With an incumbent, require the highest challenger to reach at least S(owner) + MAX(2, 0.20 * S(owner)).
+Equal owner and challenger scores retain the incumbent. For equal qualifying challengers or neutral
+candidates, use earliest accepted contribution time, then stable account ID. Never use a random winner.
+League day boundaries use the region's fixed IANA time zone, Asia/Karachi in the pilot. Store all timestamps
+in UTC. A player's device time-zone change cannot reset caps.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 12
+10 Worked examples and game simulation
+First claim. A new player accumulates enough accepted movement in one eligible cell to reach 2 effective
+points. Small age discounts mean this takes slightly more than 2 raw minutes. With no owner, the server
+awards that cell. The app may show provisional progress before this decision, but must not announce a
+verified capture while offline.
+Challenge. A current owner has score 8. The margin is MAX(2, 1.6), so the challenger needs score 10. A
+score of 9.9 does not capture. Once captured, the new owner must itself be beaten by the applicable margin.
+This deliberate hysteresis prevents every small update from swapping ownership.
+Decay. A 6-point contribution from 3 days ago is worth 6 * (1 - 3/7) = 3.43 points. Its value reaches zero
+at 7 days. A single rest day reduces influence gradually; it does not delete all achievements.
+Daily limits. After 45 credited minutes across cells, a further walk still records time, distance, steps, and
+estimated calories but contributes zero competitive points that day. Explain this before the cap, without telling
+the person to keep exercising. Minutes beyond the 6-point cell cap also remain fitness-only.
+Offline upload. A verified contribution recorded 12 hours ago arrives now. It enters today's ownership
+evaluation with its age discount, while the daily cap applies to the activity's league-local day. It does not
+rewrite yesterday's ownership, notifications, or rewards. Evidence older than 24 hours remains personal
+history but does not mint territory. Before launch, explain this compromise to people with intermittent internet.
+Required simulation scenarios
+Simulate 20, 100, and 1,000 players with different walking routines; new players arriving halfway through a
+season; one very active player; many accounts controlled by one person; day-boundary changes; lost
+connectivity; and dense boundary routes. Measure ownership concentration, time to first claim, turnover,
+late-upload disadvantage, and newcomers' probability of achieving anything.
+Prototype tuning goals: a first useful contribution in one short walk; regular modest walkers have a chance to
+hold something; repeated rest causes gradual turnover; and a high-volume player cannot dominate a whole
+district simply by exercising all day. If the rules fail, change the parameters before adding power-ups.
+For a later higher-stakes game, evaluate fixed adjudication windows with a frozen incumbent and
+order-independent comparison. This adds delay and complexity; the FYP deliberately uses serialized
+receipt-time decisions.
+Boards. Within one fixed pilot region, rank territory by actual current owned cell area, then cell count, then
+stable account ID. Rank weekly movement by accepted capped minutes, then active days, then stable
+account ID. Do not rank by calories. Publish delayed snapshots with a cutoff time. Permit one ranked region
+per season; travel outside it remains personal exploration. Keep caps global to the account in the assigned
+league time zone, including across overlapping season settlement.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 13
+11 Maps and geographic design
+H3 supplies geographic cell IDs and topology. It is neither a map provider nor an equal-area cadastral
+system. Resolution 9 has an average hexagon area of about 0.1053 square kilometers and an average edge
+length of about 200.8 meters. Areas vary, and each resolution includes 12 pentagons. The proposal's “six
+equal neighbors” description needs correction. [S13]
+Compare resolution 9 with resolution 10 in field tests; resolution 10 averages about 0.0150 square kilometers
+and a 75.9-meter edge. Smaller cells create more rapid feedback but worsen boundary ambiguity, location
+inference, and visual density. Start with resolution 9 unless pilot evidence favors finer cells. Never mix
+resolutions within one competition without an explicit migration. [S13]
+Map delivery recommendation. Evaluate MapLibre Native with licensed vector tiles as the open-renderer
+option, and Mapbox's maintained mobile SDK as the managed option. Run the same Abbottabad route on
+both for map quality, Flutter integration, renderer performance, caching rights, attribution, and monthly cost.
+MapLibre being open source does not make tiles, fonts, styles, hosting, or support free. [S14] [S15]
+OpenStreetMap is map data with licensing obligations. Its public standard tile service is not a free production
+CDN, has usage rules, and does not permit arbitrary bulk offline downloading. Use a provider whose contract
+covers the actual traffic and offline behavior. Keep required attribution visible. Do not assume a provider
+swap is only a URL change. [S16] [S17]
+World model. Generate cell outlines from IDs; store sparse occupied cells and review masks, not billions of
+pre-created world rows. Use actual H3 cell areas when displaying area. Fix pilot region membership as an
+explicit versioned cell set. H3 parent-child membership is logically exact but parent outlines do not exactly
+enclose the union of child boundaries; do not confuse a subscription shard with a precise administrative
+polygon. [S39]
+Safety masks. Exclude water, high-speed roads, restricted locations, and locally reported hazards from
+ranked contribution where reliable information is available. A public footpath through a cell is enough; never
+require entering its center or covering every square meter. Offline maps and OSM paths are not navigation
+safety guarantees. Keep a reporting and correction process.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 14
+12 Fitness calculations and data quality
+Maintain one canonical session record from which dashboards and accepted contributions are derived. Store
+personal measured totals separately from competition-approved totals, with source and confidence flags.
+“Recorded distance” and “ranked minutes” can differ legitimately; the UI must explain why.
+Steps. Use Android's step-counter or detector where available, recording a counter baseline and boot
+identity. A cumulative counter can reset after reboot; it is not today's total. Do not assign a large counter delta
+to whichever cell happens to be current when a delayed callback arrives. Attribute time windows
+conservatively, and leave uncertain steps unassigned to cells. [S18]
+Distance and time. Calculate distance from filtered valid positions, excluding implausible jumps and
+unresolved gaps. Separate elapsed, paused, and moving time. Do not inflate distance by summing stationary
+GPS jitter. A long gap creates an unknown segment; a straight line across many cells is not evidence of
+visiting those cells.
+Calories. For a documented MET-based estimate, use gross kcal = MET * 3.5 * weight_kg / 200 *
+minutes; estimated active kcal subtracts the resting 1 MET over the same period. For an illustrative 70 kg
+person walking 30 minutes at 3.8 MET, this gives about 140 gross kcal or 103 active kcal. Label the chosen
+definition consistently. The Compendium provides population-level activity values; these do not measure an
+individual's actual energy expenditure. [S19] [S20]
+Map observed pace to a versioned activity model conservatively; terrain, grade, gait, age, and measurement
+error limit precision. The standard 2024 adult table targets ages 19 to 59; use an appropriate documented
+model or suppress estimates for other groups. An optional age band can support model selection without full
+birth date. Hide estimates if needed inputs are absent, save the model and weight used, and never silently
+rewrite historical totals. [S19]
+If a sensor is absent, provide a clearly labeled limited mode. Estimated steps from distance must never
+masquerade as measured steps or become a fallback exploit for ranked play. Optional Health Connect
+integration can later supply daily aggregates; query feature availability, use aggregation to reduce duplicates,
+and keep imported activity out of map claims. [S21]
+Store base units in meters, milliseconds, and kilograms. Render user-selected units. Aggregate calendar
+days using explicit time-zone rules; travel, daylight saving, and sessions across midnight require tests.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 15
+13 Android tracking and battery strategy
+Use an explicit user-started foreground service for location while a walk is active, with a visible ongoing
+notification and Stop action. Declare the applicable service types and permissions, including location; review
+the health type if fitness-sensor collection requires it. Starting from the foreground with appropriate
+while-in-use permissions can support an ongoing screen-off workout. Do not promise automatic restart after
+force-stop or every OEM kill. [S09] [S10]
+Flutter should own presentation and application orchestration. A Kotlin module should own the Fused
+Location Provider, motion sensors, foreground-service lifecycle, and durable local recording. Persist locally
+even if the Flutter view is destroyed. WorkManager is appropriate for deferred upload, not as a substitute for
+continuous workout sensing.
+State Initial sampling experiment UI and network behavior
+App idle No continuous GPS No territory subscription or repeated background refresh
+Walk moving Location every 5 to 10 seconds, adjusted to accuracy Batch uploads about every 60 seconds
+Boundary or uncertain fix Temporarily increase useful sampling Show uncertainty; avoid inventing a capture
+Stationary Relax to 20 to 60 seconds with motion-triggered resume Pause moving-time credit
+Screen off Continue necessary recording Stop map rendering and animations
+Session finished Stop sensor requests immediately Final upload; retry later if unavailable
+Intervals are requested behavior, not an OS guarantee. Tune them from field evidence. GPS uncertainty,
+handset firmware, radio conditions, thermal state, and screen brightness influence energy use. Avoid
+continuous accelerometer processing unless a short validation window needs it; use low-power hardware
+motion signals where available. [S22]
+Battery goals, not promises. On a defined supported-device cohort, target median incremental screen-off
+drain no more than 3 percentage points per hour over an idle baseline, and a 90th percentile no more than 5.
+Report both incremental and total drain. Screen-on map use needs a separate budget. The proposal's 8.5
+percent per hour must be repeated under controlled conditions before claiming improvement.
+Test at least six representative devices across budget, midrange, and flagship tiers, including the OEMs
+participants actually use. Repeat 60-minute walks, control brightness/network conditions, log temperature
+and battery health, and test aggressive battery savers. A blocked or stopped service should produce an
+honest interruption notice, never fabricated continuity.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 16
+14 System architecture
+Start with a modular application backed by managed Postgres. A student team does not need Kubernetes,
+distributed microservices, or a separate database for each feature. Logical boundaries and correct
+transactions matter more than infrastructure count.
+Android client
+Flutter UI + Kotlin tracker
+Authenticated ingest
+Validate + verify evidence
+Postgres referee
+Ledger + atomic ownership
+Durable local store
+Session + encrypted outbox
+Private fitness
+Owner-only summaries
+Public projection
+Delay + suppress + sanitize
+Map tiles are supplied separately by the selected licensed provider.
+Client. Flutter screens and state management consume a native tracker event stream. A local encrypted
+database stores sessions, samples, and the upload outbox. Secure platform storage protects authentication
+tokens. A bounded cache holds permitted map resources and recent ownership snapshots.
+Server. Authentication establishes identity. An authenticated ingest endpoint validates structure and rate
+limits, then a verification worker or bounded synchronous path evaluates evidence. A privileged transaction
+writes the contribution ledger, ownership, and outbox events. Public map and leaderboard APIs return
+sanitized read models. The client can never write authoritative ownership or approved score directly.
+Managed services. Supabase Auth, Postgres, private object storage, and selective Realtime are a
+reasonable fit. Use custom production email delivery, separate development and production projects,
+migrations, backups, and explicit row-level security. Test email deep links, resend limits, and recovery before
+recruiting. The advertised authentication MAU allowance is not a guarantee of tracking throughput. [S23]
+[S24]
+Map transport. Subscribe only to a bounded visible region while the map is open. A separate publication
+queue enforces privacy delay for maps, leaderboards, and public events; raw ownership tables are not public
+Realtime feeds. Batch changes and provide a version cursor. If push delivery fails, fetch a sanitized
+snapshot. Never broadcast GPS samples.
+Offline behavior. The tracker saves independently of connectivity. The UI shows locally recorded sessions
+and pending claims. Uploads are authenticated, idempotent, bounded, and retried with backoff. Personal
+history survives a map outage. Server outages pause new adjudication while accepted history remains
+available from cache.
+Future scale should follow measured bottlenecks: indexing, partitioned evidence tables, asynchronous
+workers, bounded read models, and regional deployment before a wholesale rewrite. Keep the game engine
+deterministic and independent of the database transport so it can be replayed in simulations.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 17
+15 Data model and access boundaries
+Entity Core fields and constraints Access
+profiles_public User ID, nickname, avatar reference, moderated kingdom identity Sanitized read; owner edits allowed fields
+profiles_private Weight, goals, units, consent versions, settings Owner and tightly scoped service
+devices Installation ID, key reference, app version, risk state Owner/session service
+sessions ID, user, device, activity, start/end, zone, status, rule version Owner; verification service
+evidence_batches Session, batch ID, sequence range, digest, expiry, payload reference Verification only; strict expiry
+contributions User, session, H3 ID, activity time, credited duration, rule version Service writes; limited owner summary
+cell_ownership Season, cell ID, owner ID, version, evaluated_at Service writes; sanitized map projection
+ownership_events Previous/new owner, cause, sequence, rule version Audit service; redacted public events
+daily_fitness User, local day, source, totals, revision Owner only
+leagues_and_seasons Region definition, time zone, start/end, rule version Public configuration
+reports_and_blocks Reporter, subject, category, action, timestamps Reporter and authorized moderator
+privacy_exclusions User, protected region, created_at Private service only
+outbox_and_receipts Idempotency key, response, event state Service only
+Use text H3 IDs at API boundaries to avoid JavaScript's unsafe integer range. Server storage may use a
+validated 64-bit representation where supported. Enforce foreign keys, nonnegative durations, end after start,
+one ownership row per season and cell, and unique user/device/batch receipt keys.
+Index evidence by session and sequence, contributions by season/cell/user/time, and map reads by indexed
+region membership. Partition or expire high-volume evidence separately from long-lived profiles. Do not store
+raw position arrays inside indefinitely retained analytics events or application logs.
+Row-level security must deny cross-user fitness and evidence reads. Restrict privileged database functions,
+use a fixed search path, validate caller identity, and revoke broad execution permissions. A service key must
+never ship in the app. Validate avatar file types and sizes, re-encode images, and strip EXIF location
+metadata before publication. [S25]
+Public cell ownership itself is sensitive location-derived data. A nickname is not anonymity. The privacy
+projection in Section 19 is part of the API contract, not a visual filter applied after downloading full data.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 18
+16 API contracts and session lifecycle
+Endpoint Request purpose Important response behavior
+POST /v1/sessions Start ranked recording with device and activity Signed ticket, server time, rule version, expiry
+POST /v1/sessions/{id}/batches Upload a bounded evidence batch Receipt ID; accepted, pending, partial, or rejected
+POST /v1/sessions/{id}/finish Close session idempotently Personal summary and verification state
+GET /v1/regions/{id}/cells Bounded map snapshot or changes Sanitized cells, version cursor, freshness time
+GET /v1/leagues/{id}/board Paginated regional ranking Season, cutoff time, own position, nearby ranks
+GET /v1/me/activities Private activity history Source, confidence, verification explanation
+PATCH /v1/me/profile Change permitted profile fields Moderation state for public content
+POST /v1/reports Report content, cheating, or unsafe cells Case ID without exposing private evidence
+POST /v1/me/export Request personal data export Short-lived authenticated download
+DELETE /v1/me Request account and data deletion Immediate access removal and deletion receipt
+Use a versioned schema, request-size limits, pagination, regional bounds, and rate limits. Include an
+idempotency key on every mutation. A batch should contain a session ID, installation ID, sequence range,
+monotonic elapsed times, timestamp anchors, accuracy fields, coordinates, movement evidence, and an
+integrity result when available. Do not accept client-supplied points as truth.
+Lifecycle. Draft, recording, paused, locally finished, uploading, verifying, verified or partially verified, and
+closed. Rejection is a reasoned verification outcome, not deletion of the user's whole personal record. An
+interrupted session can be recovered from its last durable local checkpoint.
+Connectivity. Before going offline, obtain a bounded session authorization or offline-start allowance tied to
+the device and rules. If no valid allowance exists, let a walk record as personal fitness and explain that ranked
+verification may be unavailable. A forged phone clock cannot authorize an old season's claim.
+On token expiry, preserve the local outbox and reauthenticate before sending; never upload under a different
+user after account switching. Use exponential backoff with jitter and bounded retries. The same batch
+submitted after a timeout must return the same canonical receipt. A repeated key with different content
+returns a conflict and is investigated.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 19
+17 Authoritative referee and consistency
+The server can reduce cheating and enforce consistent ownership. It cannot prove that every handset
+location is physically genuine. Implement a transparent risk system with explicit evidence requirements rather
+than a claim of perfect verification.
+Atomic acceptance procedure
+1. Authenticate the user and bind the request to a valid device/session ticket. Validate schema, size,
+sequence, time bounds, and supported rules version.
+2. Look up the unique batch receipt. Return its stored result for a legitimate retry; reject reuse with a different
+payload digest.
+3. Validate motion and location evidence. Identify eligible intervals, uncertainty, duplicates, and rejected
+segments. Calculate capped contributions server-side.
+4. Begin a database transaction. Lock affected daily-cap records and cell records in a stable order. Recheck
+uniqueness and caps inside the transaction.
+5. Insert the immutable accepted contribution entries, recompute affected effective scores, apply the
+documented owner-selection rule, and increment cell versions.
+6. Write an internal event outbox plus the canonical receipt in that same transaction. Commit before
+producing any client result that implies an award.
+7. A retryable worker applies publication delay, suppression, and sanitization before updating public
+projections. Delivery can repeat; consumers deduplicate by event ID and version. Recheck exclusions and
+account deletion at publication time.
+This is at-least-once transport with idempotent effects, not a promise of magically exactly-once networking.
+Two simultaneous challengers must not produce two owners. A database rollback must not leave a
+“captured” notification for a claim that never committed.
+Time-based decay. Reevaluate only active affected cells on a scheduled job, with lazy freshness checks for
+internal state. Public projections retain their privacy delay and show an “as of” time. Finalize the old season at
+its end plus 24 hours after the eligible backlog is resolved; contributions are aged to that finalization time, and
+no post-end activity is eligible for it. Never recompute a new season from the old ledger.
+Corrections. A fraud reversal creates compensating ledger entries and reevaluates current ownership; it
+does not secretly edit an audit trail. Version rules and preserve decision reasons. Rebuild read models from
+accepted ledger data to test recovery.
+Before public access. Test cross-user writes, retry storms, two-device overlap, cap races, simultaneous
+captures, season rollover, and deletion while an upload is pending. Keep a feature flag that stops new ranked
+awards during an incident without disabling personal recording.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 20
+18 Anti cheat and degraded device handling
+Threat or failure Evidence and mitigation Residual limitation
+GPS teleport or drift Accuracy, timestamps, distance jumps, gaps, motion agreement Slow spoofing can resemble a walk
+Driving or motorbike
+farming
+Sustained speed, acceleration, motion
+classification, cadence Traffic jams and unusual gait need care
+Phone shaking Cross-check step changes with displacement and time Indoor fitness cannot establish outdoor presence
+Replayed uploads Unique receipts, sequence checks, ticket expiry Stolen sessions require token revocation
+Multiple accounts or
+devices
+Concurrent-session controls and risk
+review Device signals do not equal human identity
+Tampered client Play Integrity and server-owned rules Attestation does not prove physical walking
+Poor budget-phone GPS Confidence-aware attribution and retryable verification Fairness requires field testing by device tier
+Use Play Integrity as one signal among several, with server validation and protected requests where
+appropriate. Do not permanently ban people solely because a device is rooted, integrity is temporarily
+unavailable, or a location interval is poor. Explain a personal-fitness-only or review state and allow appeal.
+[S26]
+Boundary handling. Treat reported accuracy as uncertainty, not a perfect boundary guarantee. When
+adjacent fixes and their uncertainty regions disagree about the cell, withhold competitive attribution until
+evidence supports it. Use conservative short-gap interpolation only within explicit bounds; never fill long gaps
+across unvisited cells. Verify with routes along streets that coincide with H3 edges.
+No universal speed threshold. A walking mode can flag sustained vehicle-like movement, but slow mobility
+and brief GPS spikes need separate treatment. Tune threshold combinations using labeled pilot recordings.
+Record false-positive rates for genuine walks, not only the number of rejected attacks.
+Evidence retention tradeoff. An absolute promise to keep no location evidence prevents meaningful
+independent server checking. Use short-lived restricted evidence for competitive sessions, explain its
+purpose, and delete it automatically. Keep fewer durable location-derived records, and classify them as
+sensitive too. If the team insists on on-device-only evidence, explicitly weaken the anti-cheat claim and
+exclude valuable competitive prizes.
+Use documented manual review for serious cases; moderators see the least evidence necessary. No public
+accusation labels, “cheater” badges, or disclosure of the reporting person. Publish the scoring principles while
+keeping sensitive detection thresholds internal.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 21
+19 Location privacy and personal safety
+Not sharing GPS tracks is insufficient. Repeated public cell ownership can reveal home, workplace, routines,
+and religious or medical visits. A profile photo or stable nickname makes this easier. Terrastep cannot
+promise anonymity while publicly associating a person with a small area.
+Default posture. Fitness history is private. Public competition requires a separate understandable opt-in.
+Never expose live opponent locations, routes, movement direction, exact last-seen timestamps, or a
+chronological public list of captures. Delay public changes until at least 30 minutes after the session ends;
+this reduces immediate tracking but does not eliminate inference.
+Protected places. Let a user designate exclusion zones with a suggested 300-meter starting buffer, editable
+for local circumstances. Treat each cell intersecting an exclusion as ineligible for that user's ranked play;
+filtering only individual sample points can still expose the same cell. Server APIs, boards, caches, and
+queued events must remove existing protected associations. Exclusions are private. This protection reduces
+available nearby territory and should be explained before opting in.
+Reduce linkability. Default to initials or a game avatar, no real-name requirement, and region-level
+discovery rather than a searchable list of every cell owned by one player. Do not publish precise addresses or
+links between a private fitness history and public territory. Warn that public play still reveals location-derived
+information. Private mode should remain useful.
+Data class Proposed retention Operational requirement
+Raw verification evidence 72 hours after ingest by default Encrypted restricted storage and verified expiry
+Flagged investigation
+evidence Up to 30 days when justified Case-bound access and reason; no indefinite hold
+Cell contribution ledger Current season plus 30 days Then aggregate or unlink and remove fine timing
+Private fitness summaries Until user deletes them or account Exportable; no public access
+Redacted security logs 30 days initial policy No coordinates, email tokens, or request payloads
+These periods are design proposals requiring operational and legal review. Ensure backups, object versions,
+analytics vendors, and restored databases honor deletion. Purge precise evidence before broader backups
+where possible; otherwise document expiry and restore-time deletion controls.
+Block and report reduce harassment but cannot make already-public data secret. Restrict remote
+enumeration, bound map queries, and rate-limit scraping. Do not offer direct messages or public chat in the
+first release. Provide unsafe-cell reporting and the ability to withdraw from competition immediately.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 22
+20 Professional operations and store readiness
+Use a team-owned developer account, source repository, cloud billing account, domain, and support address
+with named owners and recovery access. Agree in writing on code ownership, founder contributions,
+academic obligations, decision rights, and what happens when a student leaves. Enable multifactor
+authentication for administrators and separate production access from everyday development.
+Google Play release requirements
+As checked on 3 October 2026, new phone apps and updates generally need to target Android 16, API 36,
+following the 31 August 2026 deadline. Confirm the requirement again at submission. New personal
+developer accounts subject to Google's testing rule need at least 12 opted-in testers for 14 continuous days
+before applying for production access; approval is a separate step. [S27] [S28]
+Prepare the health-app declaration, accurate Data safety disclosures, privacy policy, foreground-service
+declarations where applicable, and evidence of the user-initiated workout flow. Avoid claiming that
+foreground-service design guarantees approval. If background location is introduced later, its necessity and
+disclosure need a fresh policy review. [S29] [S30]
+Provide account deletion inside the app and an accessible external web route. Public names, photos, and
+kingdom labels create user-generated content obligations: terms, reporting, blocking where applicable, and
+continuing moderation. Legal pages alone do not satisfy operational requirements. [S31] [S32]
+Legal and trust work
+Have qualified counsel review launch jurisdictions, privacy and consent, cross-border hosting, consumer
+terms, public UGC, trademarks, age restrictions, and eventual billing. An official Pakistani draft
+data-protection bill is not evidence that an identical law is enacted; confirm current status before launch. Do
+not assume that a Pakistan pilot automatically resolves EU or UK obligations if the service later targets those
+users. [S33] [S34]
+Provide privacy policy, terms, community and safety rules, a contact and complaints route, deletion
+instructions, and licenses/attribution. If introducing payments, add clear prices, subscription cancellation,
+refunds, sponsor labeling, and the current platform billing requirements.
+Ship signed builds through controlled CI, keep secrets out of repositories, scan dependencies, use staged
+rollout, and maintain incident, rollback, abuse, and breach-response runbooks. Review SDK data collection.
+A published location-permission policy preview takes effect on 27 January 2027; reassess its applicability at
+release rather than treating it as a current blanket rule. [S38]
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 23
+21 Quality gates and verification plan
+All targets below are proposed release gates, not observed achievements. Define the device cohort, route
+conditions, denominators, and measurement method before reporting a pass.
+Area Pilot gate How to verify
+Session reliability At least 99 percent of started test sessions produce recoverable records 200 or more varied field sessions, including interruptions
+Distance Median error at most 5 percent on suitable open-sky reference routes Surveyed or otherwise trusted distance, repeated walks
+Battery Median incremental screen-off drain at most 3 percentage points per hour Matched idle baseline; separately report p90 and total drain
+UI
+Cold start under 3 seconds p95;
+responsive scrolling on target budget
+phone
+Release builds and recorded device traces
+Stability Crash-free sessions at least 99.5 percent in beta Privacy-filtered production telemetry
+API
+Map reads under 500 ms p95 server-side;
+final online verification under 10 seconds
+p95
+Load and region-latency tests; separate
+network time
+Consistency Zero duplicate awards or double owners in concurrency tests Fault injection, retries, races, and invariant checks
+Privacy Zero cross-user private-data access in authorization tests Adversarial API tests, export and deletion checks
+Accessibility Core walk and history usable with TalkBack and large text Manual task-based tests and contrast checks
+Tracking matrix. Test screen off, app backgrounded, process killed, OS stop, reboot, incoming call, battery
+saver, no step sensor, approximate-only location, disabled GPS, permission revocation, offline start,
+intermittent data, and time changes. Check that Start, Pause, Resume, Finish, and recovery agree across UI
+and persistent storage.
+Game tests. Property-based tests should prove that accepted seconds cannot be credited twice, caps
+cannot be exceeded, one cell has at most one owner, and expired points do not persist. Replay identical
+ledgers to identical outcomes. Include pentagons, polar and date-line coordinates, and local boundaries even
+if the initial city does not expose them.
+Operational drills. Restore a backup, rebuild ownership, revoke a compromised credential, pause awards,
+complete a deletion request across vendors, and recover after a database outage. Define a beta recovery
+objective of 4 hours and a data-loss objective of at most 24 hours only if the actual backup design supports
+them. Tighter objectives require additional cost and testing.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 24
+22 Budget assumptions and traffic model
+Estimate operating costs from behavior, not downloads. A registered user who never opens a map costs
+differently from someone recording and browsing every day. These USD planning scenarios exclude salaries,
+taxes, currency conversion, marketing, devices, legal work, and payment fees.
+Use the following initial assumptions: DAU equals 25 percent of MAU; each daily active user records one
+30-minute walk; samples arrive every 10 seconds; uploads are batched every minute; 30 days per month.
+Each walk creates about 180 samples and 30 batch requests. Real performance must be measured.
+Monthly active users Walks per month Samples per month Batch requests per month
+100 750 135,000 22,500
+1,000 7,500 1.35 million 225,000
+10,000 75,000 13.5 million 2.25 million
+100,000 750,000 135 million 22.5 million
+At 100,000 MAU, 25,000 walks per day averaging 30 minutes imply about 521 simultaneous trackers when
+spread over 24 hours. Evening concentration could create a peak ten times that size. Per-minute batching
+then implies about 87 batch requests per second at that illustrative peak. Benchmark the actual transaction
+path rather than equating this to a vendor's advertised user allowance.
+If encoded evidence averages 100 bytes per sample, the largest scenario creates roughly 13.5 GB of raw
+sample payload monthly. A 72-hour steady-state retention window holds about 1.35 GB before indexes, row
+overhead, replication, metadata, and backups; budget several times that in a row-oriented store. At 500 bytes
+per sample those numbers multiply by five.
+Map cost depends on SDK MAUs or tile requests. At 20 map sessions per user per month and 30 requests
+per session, 10,000 users produce about 6 million requests. On MapTiler's published USD 30 Flex request
+model with 500,000 included and USD 0.15 per additional 1,000, that assumption gives about USD 855 for
+maps alone. This is a sensitivity example, not measured demand. Native SDK MAU billing is a different
+meter. [S40]
+Every 10,000 relevant public changes delivered to 100 listeners becomes up to one million deliveries.
+Coalesce changes and subscribe only while needed. Storage, function invocations, connection peaks, retries,
+egress, and logs all belong in the cost dashboard.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 25
+23 Operating costs and build budget
+Vendor figures below were checked on 3 October 2026 and may change. Supabase Pro starts at USD 25 per
+month, with usage allowances and separate compute choices; larger tracking workloads need sizing beyond
+the headline plan. Mapbox's mobile Maps SDK currently includes 25,000 map MAUs, with the next tier at
+USD 4 per 1,000 MAUs. At 100,000 billable map MAUs that tier yields USD 300 monthly for that SDK meter
+alone. [S23] [S15]
+Stage Service operating allowance per month What drives the range
+FYP and about 100 MAU USD 25 to 100 Small managed backend, email, maps within allowances
+Closed beta about 1,000
+MAU USD 50 to 250 Staging, backups, monitoring, provider choice
+Local launch about 10,000
+MAU USD 200 to 1,000 Compute, tile model, verification jobs, observability
+Expansion about 100,000
+MAU USD 1,500 to 8,000 or more Traffic peaks, retained data, realtime fan-out, redundancy
+These are estimates, not vendor quotes or capacity promises. The low end assumes disciplined batching and
+bounded subscriptions. Heavy tile use, verbose logs, abuse, longer retention, or higher availability can
+exceed the high end. Paid human support and moderation are additional operating costs, often more
+important than cloud spend.
+Concrete beta example. USD 25 backend base + USD 10 staging compute allowance + USD 30 maps
+allowance + USD 15 email allowance + USD 20 monitoring/backup allowance = USD 100 monthly. With a 30
+percent reserve, plan USD 130. Only the identified vendor base is a verified price; other lines are budgeting
+allowances that must be replaced with chosen plans and measured use.
+Academic cash budget. Illustratively reserve USD 500 to 2,000 for four months of services, a domain,
+developer registration, test-device access, field testing, and contingency. Existing devices and student labor
+reduce cash cost but not effort. Google Play registration is currently a one-time USD 25 fee. [S35]
+Commercial labor model. As a transparent example, 3 people x 6 months x USD 1,500 to 3,000 per
+person-month equals USD 27,000 to 54,000. Add USD 5,000 to 15,000 for specialist design, QA,
+security/legal review, and launch setup, then 25 percent contingency: approximately USD 40,000 to 86,000.
+These are assumed staffing rates, not Pakistani salary research or supplier quotes. Senior specialists, iOS,
+or a wider scope can cost much more. Convert to PKR using the actual payment-date exchange rate and
+local tax treatment.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 26
+24 Monetization and commercial viability
+Keep walking, trustworthy tracking, core statistics, privacy controls, and fair competition free in the initial test.
+First establish repeat value; then test willingness to pay without changing competitive strength.
+Potential paid value. Optional cosmetic themes, crests, deeper personal analysis, season scrapbooks, and
+club administration may support a subscription or purchase model. Do not sell influence, extra daily points,
+invulnerable land, or easier verification. Avoid loot boxes, tradable land, and cash prizes in the first
+commercial phase.
+Marketplace later. Begin, if demand exists, with a small curated offers area for relevant local businesses,
+clearly marked Sponsored. Keep offers away from live walk controls. Do not target ads using health
+measurements or precise routes. Nutrition claims, seller vetting, customer support, refunds, billing rules, and
+consumer protection require separate work. A marketplace is a business operation, not just listing cards.
+Unit economics example. At 10,000 MAU and an assumed 3 percent paid conversion, 300 subscribers
+paying USD 3 per month produce USD 900 gross monthly revenue. At an illustrative 15 percent store fee,
+USD 765 remains before taxes, refunds, cloud, support, and labor. The fee assumption is a scenario; the
+applicable program and billing rules must be verified before charging. This example shows why 10,000 users
+do not automatically make a sustainable company.
+Track revenue per active user, gross margin after service and support costs, paid churn, refund rates, and the
+cost of acquiring a retained participant. Do not buy broad installs before local retention works. A concentrated
+walking community can generate more value than many isolated downloads.
+Growth path. Recruit a few willing walking groups and friends in the pilot area, learn where competition feels
+enjoyable, then expand one neighborhood at a time. Invitation rewards should be cosmetic or cooperative,
+with abuse controls. Any sponsored event needs safe timing and locations, clear rules, and separate consent
+for participation.
+The long-term advantage is a community people trust and want to revisit. Do not monetize urgency, injury
+anxiety, body dissatisfaction, or fear of losing a purchased asset.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 27
+25 Three student delivery plan
+The existing nine-module proposal is useful academically, but quality requires shared contracts and
+integration from the beginning. Assign primary ownership without isolating students into disconnected
+components.
+Owner Primary work Shared acceptance responsibility
+Student A Native tracking, local storage, fitness calculation Battery, interruption recovery, real-device evidence
+Student B Map, onboarding, profile, visual components, customization Accessibility, privacy controls, first-walk usability
+Student C Auth, ingest, referee, database, leagues, administration Security, consistency, deployment, cost monitoring
+Give each critical component a second reviewer. Keep the Market demonstration small and behind a feature
+flag if required for the academic module count. It must not consume the time reserved for device testing.
+Weeks Delivery outcome Exit evidence
+1 to 2 User interviews, competitor trials, tracking and map spikes Device baseline, provider decision, scope and risk register
+3 to 4 One complete local walk and private summary Durable record through screen-off and network loss
+5 to 6 Authenticated upload and canonical fitness history Idempotent sync and cross-user access tests
+7 to 8 H3 attribution and authoritative neutral-cell capture Verified two-user field demonstration
+9 to 10 Contest, decay, local boards, profile identity Simulation results and concurrency tests
+11 to 12 Privacy, deletion, moderation, polished onboarding Safety and accessibility task tests
+13 to 14 Closed adult pilot and battery refinement Early reliability and usability results
+15 to 16 Fixes, documentation, store preparation, demonstration Recovery drill and academic delivery; pilot findings still preliminary
+17 to 22 Post-FYP validation and hardening Complete 4 to 8 weeks of retention follow-up and commercial gates
+This assumes approximately 15 to 20 focused hours per student per week, or 720 to 960 combined hours
+over 16 weeks. Coursework, unfamiliar native development, and a weak prototype can extend the schedule.
+If time slips, cut marketplace UI, secondary charts, social features, and advanced cosmetics first; preserve
+trustworthy recording and privacy.
+Professional support before public scale should include experienced Android review, product design
+feedback, security testing, local legal advice, and named support/moderation coverage. A successful degree
+demonstration does not replace these functions.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 28
+26 Pilot study and launch decisions
+Start with 50 to 100 consenting adults in a few adjacent reviewed areas, recruited through willing local
+communities. Include beginners, regular walkers, women, people with older phones, and participants with
+intermittent data. Avoid evaluating only the developers and their most enthusiastic friends.
+Run a short baseline period with personal tracking, then test the territory experience for approximately four
+weeks. For an academic causal claim, obtain the appropriate ethics/supervisor review and use a suitable
+randomized comparison or clearly describe the study as observational. Do not infer health improvement from
+app opens alone.
+Measure Definition Initial decision threshold
+Activation New eligible users who complete one saved walk within 48 hours Aim for at least 60 percent
+First value Time from first Start to understandable contribution or progress Most users succeed in their first short walk
+Week four retention Activated users with a completed walk on days 22 to 28 Aim for at least 25 percent
+Movement outcome Change in weekly recorded activity vs baseline Inspect distribution, missing data, and selection bias
+Local density Region users with at least 10 active peers in a week Use to decide whether rivalry is viable
+Trust Disputes, false rejections, privacy concerns, lost-session reports Investigate every serious case; trend downward
+Concentration Share of territory held by top players Tune if newcomers cannot make useful progress
+These are project decision thresholds, not industry benchmarks. Show counts and uncertainty for small
+cohorts. Compare beginners with enthusiasts and budget phones with premium devices. Interview
+participants who stop using the app; survivors alone give misleading feedback.
+Launch only when tracking, privacy, consistency, and recovery gates pass; users understand the rules;
+moderation and support have named owners; and at least one local cohort repeatedly finds value. Hold
+expansion if territory pressure causes anxiety, dangerous play, or sustained unfairness, even when screen
+time rises.
+First experiment sequence. Test private weekly goals against goals plus territory, then compare decay
+settings, then add cooperation if needed. Shared-world mechanics require region or league-level assignment
+because opponents influence one another. A small pilot should emphasize usability and descriptive evidence.
+Continue follow-up to week eight to distinguish novelty from habit, keeping safety and privacy constant.
+Expand with an operational checklist per new region: enough interested participants, reviewed exclusions,
+language and support readiness, acceptable map quality, measurable performance, and a spending limit.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 29
+27 Risks and first implementation decisions
+Risk Early indicator Response
+Empty neighborhoods Few encounters and no meaningful board Concentrate recruitment; provide solo exploration
+Enthusiast domination Newcomers cannot hold any cells Tune caps, season length, and leagues
+Battery or lost sessions Frequent charging and missing records Fix tracker before acquiring more users
+Location inference Participants identify homes or routines Reduce public detail; strengthen exclusions and private mode
+Cheating Implausible dominance or coordinated accounts Risk review, bounded rewards, appeals, no valuable prizes
+Unsafe competition Trespass or risky-road reports Disable affected cells and change incentives
+Scope overload Many screens without a complete walk loop Cut secondary features and integrate weekly
+Unsustainable costs Heavy map traffic or event fan-out Meter usage, batch, cache legally, cap subscriptions
+Store rejection Mismatched disclosures or unnecessary permissions Correct data inventory and demonstrate core behavior
+Team continuity Keys, code, or knowledge held by one person Shared ownership, documentation, recovery access
+Decisions to make in the first two weeks
+Confirm the actual academic deadline and weekly capacity. Audit the existing Flutter APK and code if
+available. Select six or more test phones and reproduce the stated battery baseline. Trial two map
+implementations on the same local routes. Agree on the proposed movement-based game rules and
+private-by-default policy. Recruit the first diverse interview and pilot group. Choose the initial reviewed region,
+cloud budget ceiling, and accountable service owner.
+Definition of the first complete build
+One adult can create an account, choose privacy, start a walk, put the phone in a pocket, finish offline,
+reconnect, see a preserved personal record, receive an explained server decision, and see a consistent local
+board. Another adult can challenge the same cell without a double owner. Either person can report a problem
+and delete their account. The tracker stops when asked.
+That is the foundation worth building first. Commercial polish then means making this complete experience
+reliable, readable, safe, and enjoyable across real devices and real weeks of use.
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 30
+Sources 1 to 10
+Primary product pages, platform documentation, official guidance and original studies. All sources accessed 3 October 2026.
+Product pages establish advertised features, not independently measured quality or traction. Design choices and cost
+allowances are identified in the report.
+S01 Stride official product overview
+First-party description of walking and running territory competition.
+https://playstride.app/
+S02 Run An Empire official product overview
+First-party description of real-world conquest and empire progression.
+https://www.runanempire.com/
+S03 CityStrides official product overview
+Street completion and personal exploration features.
+https://citystrides.com/
+S04 Nike Run Club
+Guided runs, activity tracking, plans and challenges.
+https://www.nike.com/nrc-app
+S05 ASICS Runkeeper app features
+First-party descriptions of recording controls and configurable workout features.
+https://runkeeper.com/cms/app/10-runkeeper-app-features-you-may-have-missed/
+S06 Strava Map Visibility controls
+Map visibility options and the limits of their application.
+https://support.strava.com/en-us/articles/15402012-how-do-i-edit-my-map-visibility-on-strava
+S07 WHO Physical activity fact sheet
+Published 26 June 2024. Global inactivity estimates and the public-health context.
+https://www.who.int/news-room/fact-sheets/detail/physical-activity
+S08 STEP UP randomized clinical trial
+Patel and colleagues, 2019. Social incentives and daily steps; DOI 10.1001/jamainternmed.2019.3505.
+https://pubmed.ncbi.nlm.nih.gov/31498375/
+S09 Android location permissions
+Foreground and background access, approximate and precise location.
+https://developer.android.com/develop/sensors-and-location/location/permissions
+S10 Android foreground service types
+Service type declarations, permissions and runtime prerequisites.
+https://developer.android.com/develop/background-work/services/fgs/service-types
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 31
+Sources 11 to 20
+S11 Android accessible app guidance
+Touch-target and accessibility guidance; validate actual Flutter behavior separately.
+https://developer.android.com/guide/topics/ui/accessibility/views/apps-views
+S12 W3C Understanding Contrast Minimum
+WCAG 2.2 normal-text contrast criterion used as a design baseline.
+https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+S13 H3 cell statistics by resolution
+Average cell areas, edge lengths, area variation and pentagon counts.
+https://h3geo.org/docs/core-library/restable/
+S14 MapLibre Native Android documentation
+Renderer implementation and integration references; map-service rights remain separate.
+https://maplibre.org/maplibre-native/android/examples/
+S15 Mapbox pricing
+Mobile Maps SDK MAU list pricing checked on the research date; other services have different meters.
+https://www.mapbox.com/pricing
+S16 OpenStreetMap Foundation standard tile usage policy
+Public tile-service restrictions, caching, identification, attribution and bulk-download policy.
+https://operations.osmfoundation.org/policies/tiles/
+S17 OpenStreetMap copyright and license information
+Map-data license and attribution requirements.
+https://www.openstreetmap.org/copyright
+S18 Android motion sensors
+Step counter, detector, latency and permissions.
+https://developer.android.com/develop/sensors-and-location/sensors/sensors_motion
+S19 2024 Adult Compendium original research article
+Herrmann and colleagues, 2024. Standard MET definitions and activity energy estimates; DOI
+10.1016/j.jshs.2023.10.010.
+https://pmc.ncbi.nlm.nih.gov/articles/PMC10818145/
+S20 2024 Compendium walking activity table
+Walking MET values used for the illustrative calorie estimate.
+https://pacompendium.com/walking/
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 32
+Sources 21 to 30
+S21 Health Connect on-device step counting
+Feature availability and reading/aggregating phone step data.
+https://developer.android.com/health-and-fitness/health-connect/features/steps
+S22 Android location battery guidance
+Accuracy, frequency and latency tradeoffs; no universal drain guarantee.
+https://developer.android.com/develop/sensors-and-location/location/battery
+S23 Supabase pricing and plan allowances
+Base plan, compute, storage, traffic and usage allowances checked on the research date.
+https://supabase.com/pricing
+S24 Supabase custom SMTP guidance
+Default email-service restrictions and production email configuration.
+https://supabase.com/docs/guides/auth/auth-smtp
+S25 Supabase row-level security guidance
+Database access boundaries and policy implementation.
+https://supabase.com/docs/guides/database/postgres/row-level-security
+S26 Google Play Integrity overview
+Integrity signals and their role within broader anti-abuse controls.
+https://developer.android.com/google/play/integrity/overview
+S27 Google Play target API requirements
+Current phone-app submission target after the August 2026 deadline; recheck at release.
+https://support.google.com/googleplay/android-developer/answer/11926878
+S28 Google Play testing for new personal accounts
+Closed-test requirements and the production-access application process.
+https://support.google.com/googleplay/android-developer/answer/14151465
+S29 Google Play health apps declaration
+Health-related feature declaration requirements.
+https://support.google.com/googleplay/android-developer/answer/14738291
+S30 Google Play location permission policy guidance
+Core functionality, prominent disclosure and background-location review.
+https://support.google.com/googleplay/android-developer/answer/9799150
+TERRASTEP  /  PRODUCT AND TECHNICAL PLAN
+Research checked 3 October 2026 33
+Sources 31 to 40
+S31 Google Play account deletion requirements
+In-app deletion and the external web deletion route.
+https://support.google.com/googleplay/android-developer/answer/13327111
+S32 Google Play user-generated content policy
+Terms, reporting, blocking and moderation for public user content.
+https://support.google.com/googleplay/android-developer/answer/9876937
+S33 Pakistan Ministry of IT legislation listing
+Official listing of draft legislation; not a substitute for confirming current enacted law.
+https://www.moitt.gov.pk/Legislations
+S34 European Commission application of the GDPR
+Territorial and organizational applicability; obtain jurisdiction-specific advice.
+https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/application-gdpr_en
+S35 Google Play Console account setup
+Developer registration and one-time registration fee.
+https://support.google.com/googleplay/android-developer/answer/6112435
+S36 Running Empire official product overview
+Publisher-advertised H3 territories, decay and kingdom customization; no traction claims independently verified.
+https://running-empire.com/en/
+S37 Pokemon GO physical activity observational study
+Howe and colleagues, BMJ 2016. Difference-in-differences study; DOI 10.1136/bmj.i6270.
+https://pubmed.ncbi.nlm.nih.gov/27965211/
+S38 Google Play location policy preview
+Preview effective 27 January 2027; applicability must be assessed for the actual release.
+https://support.google.com/googleplay/android-developer/answer/16909972
+S39 H3 hierarchical indexing
+Logical containment and approximate geometric containment.
+https://h3geo.org/docs/highlights/indexing/
+S40 MapTiler Cloud pricing
+Request-based Flex pricing used in the sensitivity example; confirm integration billing eligibility.
+https://www.maptiler.com/cloud/pricing/

@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import '../../core/app_config.dart';
+import '../../core/design.dart';
+import '../../services/cloud_service.dart';
 import '../../services/native_tracker_bridge.dart';
 
 class LiveMapScreen extends StatefulWidget {
-  const LiveMapScreen({super.key});
+  const LiveMapScreen({super.key, this.active = true});
+  final bool active;
 
   @override
   State<LiveMapScreen> createState() => _LiveMapScreenState();
@@ -57,12 +60,18 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
 
   Future<void> _onMapCreated(MapboxMap mapboxMap) async {
     _mapboxMap = mapboxMap;
-    await _enableLocation();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveMapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.active) NativeTrackerBridge.stopLocationPreview();
+    if (widget.active && !oldWidget.active) _loadTerritory();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _enableLocation();
+    if (state == AppLifecycleState.resumed && widget.active && _telemetry['status'] != 'IDLE') _enableLocation();
     if (state == AppLifecycleState.paused) NativeTrackerBridge.stopLocationPreview();
   }
 
@@ -101,7 +110,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       if (permissions[Permission.activityRecognition]?.isGranted != true) {
         throw Exception('Allow physical activity permission to record steps.');
       }
-      await NativeTrackerBridge.startWalk();
+      final result = await NativeTrackerBridge.startWalk();
+      final id = result['sessionId'] as String?;
+      if (id != null) await CloudService.instance.bindWalk(id);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -139,9 +150,21 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
         circleRadius: 8, circleColor: 0xFF2563EB,
         circleStrokeColor: 0xFFFFFFFF, circleStrokeWidth: 3,
       ));
+      await map.style.addSource(GeoJsonSource(id: 'pilot-territory', data: jsonEncode({'type':'FeatureCollection','features':[]})));
+      await map.style.addLayer(FillLayer(id: 'pilot-fill', sourceId: 'pilot-territory', fillColor: 0xFF12936B, fillOpacity: 0.22));
+      await map.style.addLayer(LineLayer(id: 'pilot-outline', sourceId: 'pilot-territory', lineColor: 0xFF79E4B5, lineWidth: 1.5));
       _layersInitialized = true;
+      await _loadTerritory();
       await _updateMapLayersAndCamera(_telemetry);
     } catch (_) {}
+  }
+
+  Future<void> _loadTerritory() async {
+    if (_mapboxMap == null || !_layersInitialized) return;
+    try {
+      final data = CloudService.instance.signedIn ? await CloudService.instance.rpc('get_pilot_map') : {'type':'FeatureCollection','features':[]};
+      await _mapboxMap!.style.setStyleSourceProperty('pilot-territory', 'data', jsonEncode(data));
+    } catch (_) { /* Offline base map and native recording are independent of league reads. */ }
   }
 
   Future<void> _updateMapLayersAndCamera(Map<String, dynamic> data) async {
@@ -197,7 +220,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
           zoom: 16.2,
           pitch: _is3DPitch ? 45.0 : 0.0,
         ),
-        MapAnimationOptions(duration: 500),
+        MapAnimationOptions(duration: MediaQuery.of(context).disableAnimations ? 0 : 500),
       );
     }
   }
@@ -221,258 +244,75 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     _mapboxMap?.loadStyleURI(_currentStyle);
   }
 
+  Future<void> _finish() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await NativeTrackerBridge.finishWalk();
+      unawaited(CloudService.instance.sync());
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Walk saved on this phone. See Me → Activity history for sync and verification.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not finish: $e. Your local checkpoints are retained.')));
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = (_telemetry['status'] as String?) ?? 'IDLE';
     final steps = (_telemetry['steps'] as num?)?.toInt() ?? 0;
-    final distM = (_telemetry['distanceMeters'] as num?)?.toDouble() ?? 0.0;
-    final movingMs = (_telemetry['movingDurationMs'] as num?)?.toInt() ?? 0;
-    final cadence = (_telemetry['cadenceSpm'] as num?)?.toDouble() ?? 0.0;
-    final accM = (_telemetry['accuracyMeters'] as num?)?.toDouble() ?? 0.0;
-
-    return Scaffold(
-      body: Stack(
-        children: [
-          MapWidget(
-            key: const ValueKey('terrastep_mapbox_map'),
-            styleUri: _currentStyle,
-            cameraOptions: CameraOptions(
-              center: Point(
-                coordinates: Position(
-                  AppConfig.abbottabadLon,
-                  AppConfig.abbottabadLat,
-                ),
-              ),
-              zoom: 15.5,
-            ),
-            onMapCreated: _onMapCreated,
-            onStyleLoadedListener: _onStyleLoaded,
-          ),
-
-          // Top Telemetry Pill
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xDD0F172A),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.gps_fixed, color: Color(0xFF10B981), size: 18),
-                              const SizedBox(width: 6),
-                              Text(
-                                _locationMessage ?? (_telemetry['hasLocationFix'] == true
-                                    ? (accM > 25 ? 'Weak GPS ±${accM.toStringAsFixed(0)}m' : 'GPS ±${accM.toStringAsFixed(1)}m')
-                                    : (_telemetry['gpsStatus'] == 'PERMISSION_REQUIRED' ? 'Enable precise location' : (_telemetry['gpsStatus'] == 'DISABLED' ? 'Turn on location' : 'Waiting for GPS'))),
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Right-Side Floating Map API Controls
-          Positioned(
-            right: 12,
-            top: 90,
-            child: Column(
-              children: [
-                FloatingActionButton.small(
-                  heroTag: 'follow_btn',
-                  backgroundColor: _followUser ? const Color(0xFF059669) : const Color(0xDD0F172A),
-                  onPressed: () {
-                    setState(() => _followUser = !_followUser);
-                    if (_followUser) {
-                      _enableLocation();
-                      _updateMapLayersAndCamera(_telemetry);
-                    }
-                  },
-                  child: Icon(_followUser ? Icons.my_location : Icons.location_searching),
-                ),
-                const SizedBox(height: 8),
-                FloatingActionButton.small(
-                  heroTag: 'pitch_btn',
-                  backgroundColor: _is3DPitch ? const Color(0xFF059669) : const Color(0xDD0F172A),
-                  onPressed: () {
-                    setState(() => _is3DPitch = !_is3DPitch);
-                    _updateMapLayersAndCamera(_telemetry);
-                  },
-                  child: const Text('3D', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-                const SizedBox(height: 8),
-                FloatingActionButton.small(
-                  heroTag: 'style_btn',
-                  backgroundColor: const Color(0xDD0F172A),
-                  onPressed: _cycleStyle,
-                  child: const Icon(Icons.layers),
-                ),
-              ],
-            ),
-          ),
-
-          // Bottom Recorder & Step Counter HUD
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xF00F172A),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _MetricTile(
-                        label: 'STEPS',
-                        value: '$steps',
-                        icon: Icons.directions_walk,
-                        accent: const Color(0xFF10B981),
-                      ),
-                      _MetricTile(
-                        label: 'DISTANCE',
-                        value: distM < 1000 ? '${distM.toStringAsFixed(0)} m' : '${(distM / 1000.0).toStringAsFixed(2)} km',
-                        icon: Icons.straighten,
-                      ),
-                      _MetricTile(
-                        label: 'MOVING TIME',
-                        value: _formatDuration(movingMs),
-                        icon: Icons.timer_outlined,
-                      ),
-                      _MetricTile(
-                        label: 'CADENCE',
-                        value: '${cadence.toStringAsFixed(0)} spm',
-                        icon: Icons.speed,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (status == 'IDLE')
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF059669),
-                          foregroundColor: Colors.white,
-                        ),
-                        onPressed: _busy ? null : _startWalk,
-                        icon: const Icon(Icons.play_arrow),
-                        label: const Text(
-                          'Start Walk (Step + GPS + GPX)',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    )
-                  else
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 50,
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                if (status == 'RECORDING') {
-                                  NativeTrackerBridge.pauseWalk();
-                                } else {
-                                  NativeTrackerBridge.resumeWalk();
-                                }
-                              },
-                              icon: Icon(status == 'RECORDING' ? Icons.pause : Icons.play_arrow),
-                              label: Text(status == 'RECORDING' ? 'Pause' : 'Resume'),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: SizedBox(
-                            height: 50,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFDC2626),
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () async {
-                                final res = await NativeTrackerBridge.finishWalk();
-                                await NativeTrackerBridge.startLocationPreview();
-                                if (!context.mounted) return;
-                                final path = res['gpxFilePath'] ?? '';
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Saved GPX (${res['totalSteps']} steps): $path'),
-                                    duration: const Duration(seconds: 4),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.stop),
-                              label: const Text('Finish & Save GPX'),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    final dist = (_telemetry['distanceMeters'] as num?)?.toDouble() ?? 0;
+    final moving = (_telemetry['movingDurationMs'] as num?)?.toInt() ?? 0;
+    final accuracy = (_telemetry['accuracyMeters'] as num?)?.toDouble() ?? 0;
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(body: LayoutBuilder(builder: (context, box) => Stack(children: [
+      MapWidget(key: const ValueKey('terrastep_mapbox_map'),styleUri: _currentStyle,
+        cameraOptions: CameraOptions(center: Point(coordinates: Position(AppConfig.abbottabadLon,AppConfig.abbottabadLat)),zoom: 15.5),
+        onMapCreated: _onMapCreated,onStyleLoadedListener: _onStyleLoaded),
+      SafeArea(child: Padding(padding: const EdgeInsets.all(16),child: GlassPanel(padding: const EdgeInsets.all(16),child: Row(children: [
+        Icon(Icons.terrain_outlined,color: scheme.primary),const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,mainAxisSize: MainAxisSize.min,children: [
+          Text('TERRASTEP',style: TextStyle(letterSpacing: 3,fontSize: 11,fontWeight: FontWeight.bold,color: scheme.primary)),
+          const SizedBox(height: 4),Text(status == 'IDLE' ? 'Find your own pace.' : status == 'PAUSED' ? 'Take your time.' : 'One step at a time.',style: Theme.of(context).textTheme.titleMedium),
+        ])),
+      ])))),
+      Positioned(right: 16,top: 130,child: GlassPanel(padding: const EdgeInsets.all(4),child: Column(children: [
+        IconButton(tooltip: 'Locate me',icon: const Icon(Icons.my_location),onPressed: () { _followUser = true; _enableLocation(); }),
+        IconButton(tooltip: 'Tilt map',icon: const Icon(Icons.view_in_ar_outlined),onPressed: () { setState(() => _is3DPitch = !_is3DPitch); _updateMapLayersAndCamera(_telemetry); }),
+        IconButton(tooltip: 'Map style',icon: const Icon(Icons.layers_outlined),onPressed: _cycleStyle),
+        IconButton(tooltip: 'Refresh delayed territory',icon: const Icon(Icons.hexagon_outlined),onPressed: _loadTerritory),
+      ]))),
+      Align(alignment: Alignment.bottomCenter,child: Padding(padding: const EdgeInsets.all(16),child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: box.maxHeight * .53),child: GlassPanel(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+          Row(children: [Icon(_telemetry['hasLocationFix'] == true ? Icons.gps_fixed : Icons.gps_not_fixed,size: 18,color: scheme.primary),const SizedBox(width: 8),
+            Expanded(child: Text(_locationMessage ?? (_telemetry['hasLocationFix'] == true ? 'GPS ±${accuracy.toStringAsFixed(0)} m · ${accuracy > 25 ? 'weak signal' : 'ready'}' : 'Location starts when you choose'),style: Theme.of(context).textTheme.labelLarge))]),
+          const SizedBox(height: 16),
+          Wrap(spacing: 24,runSpacing: 12,children: [
+            _MetricTile(label: 'STEPS',value: '$steps',icon: Icons.directions_walk),
+            _MetricTile(label: 'DISTANCE',value: '${(dist/1000).toStringAsFixed(2)} km',icon: Icons.straighten),
+            _MetricTile(label: 'ACTIVE',value: _formatDuration(moving),icon: Icons.timer_outlined),
+          ]),const SizedBox(height: 16),
+          if (status == 'IDLE') ...[
+            FilledButton.icon(onPressed: _busy ? null : _startWalk,icon: const Icon(Icons.play_arrow_rounded),label: Text(_busy ? 'Preparing walk…' : 'Start walk')),
+            const SizedBox(height: 8),const Text('Private fitness first. Ranked credit needs an online ticket, competition opt-in and reviewed pilot cells.',style: TextStyle(fontSize: 12)),
+          ] else Wrap(spacing: 12,runSpacing: 8,children: [
+            OutlinedButton.icon(onPressed: _busy ? null : () async {
+              try { if (status == 'RECORDING') { await NativeTrackerBridge.pauseWalk(); } else { await NativeTrackerBridge.resumeWalk(); } }
+              catch(e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
+            },icon: Icon(status == 'RECORDING' ? Icons.pause : Icons.play_arrow),label: Text(status == 'RECORDING' ? 'Pause' : 'Resume')),
+            FilledButton.icon(onPressed: _busy ? null : _finish,icon: const Icon(Icons.stop_rounded),label: const Text('Finish & save')),
+          ]),
+        ])))),
+      )),
+    ])));
   }
 }
 
 class _MetricTile extends StatelessWidget {
-  final String label;
-  final String value;
+  final String label,value;
   final IconData icon;
-  final Color? accent;
-
-  const _MetricTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, size: 18, color: accent ?? Colors.white70),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: accent ?? Colors.white,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 10, color: Colors.white60),
-        ),
-      ],
-    );
-  }
+  const _MetricTile({required this.label,required this.value,required this.icon});
+  @override Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start,mainAxisSize: MainAxisSize.min,children: [
+    Text(label,style: TextStyle(fontSize: 10,letterSpacing: 1.5,color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    const SizedBox(height: 4),Text(value,style: Theme.of(context).textTheme.titleLarge),
+  ]);
 }

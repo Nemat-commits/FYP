@@ -308,6 +308,7 @@ class WalkRecorderService : Service() {
             timestampUtcMs = System.currentTimeMillis(),
             elapsedRealtimeMs = SystemClock.elapsedRealtime(),
             cumulativeSessionSteps = stepManager.getCurrentSessionSteps(),
+            isMock = loc.isFromMockProvider,
             hexCellId = ""
         )
 

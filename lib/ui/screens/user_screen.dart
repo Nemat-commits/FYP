@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/native_tracker_bridge.dart';
+import '../../services/cloud_service.dart';
+import '../../core/design.dart';
+import 'settings_screen.dart';
+import 'gpx_history_screen.dart';
+import 'account_screen.dart';
 
 class UserScreen extends StatefulWidget {
   const UserScreen({super.key, required this.active});
@@ -80,17 +85,29 @@ class _UserScreenState extends State<UserScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('User')),
+    appBar: AppBar(title: const Text('Me'), actions: [IconButton(tooltip: 'Settings & privacy', icon: const Icon(Icons.tune), onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen())))]),
     body: RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         children: [
+          const PageIntro(eyebrow: 'Your personal path', title: 'Every walk matters.', subtitle: 'Your fitness stays private. Your pace is enough.'),
           Card(child: ListTile(
             title: Text(_name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             trailing: IconButton(tooltip: 'Edit name', icon: const Icon(Icons.edit_outlined), onPressed: _editName),
           )),
+          const SizedBox(height: 16),
+          AnimatedBuilder(animation: CloudService.instance, builder: (_, __) {
+            final cloud = CloudService.instance;
+            return GlassPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(cloud.signedIn ? 'Your private cloud' : 'Keep your story safe', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8), Text(cloud.signedIn ? (cloud.syncError ?? (cloud.syncing ? 'Syncing saved walks…' : 'New walks are backed up when you reconnect.')) : 'Guest walks stay on this phone. Sign in before your next walk to enable private backup.'),
+              const SizedBox(height: 12), FilledButton.tonalIcon(onPressed: cloud.syncing ? null : () async {
+                if (cloud.signedIn) { await cloud.sync(); } else if (context.mounted) { await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountScreen())); }
+              }, icon: Icon(cloud.signedIn ? Icons.sync : Icons.lock_outline), label: Text(cloud.signedIn ? 'Sync now' : 'Sign in / Create account')),
+            ]));
+          }),
           const SizedBox(height: 16),
           Card(child: Padding(
             padding: const EdgeInsets.all(20),
@@ -104,6 +121,8 @@ class _UserScreenState extends State<UserScreen> {
               ],
             ]),
           )),
+          const SizedBox(height: 16),
+          Card(child: ListTile(leading: const Icon(Icons.route_outlined), title: const Text('Activity history'), subtitle: const Text('Local originals, GPX export & server decisions'), trailing: const Icon(Icons.arrow_forward), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const GpxHistoryScreen())))),
         ],
       ),
     ),

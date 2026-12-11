@@ -49,6 +49,28 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 val svc = WalkRecorderService.instance
                 when (call.method) {
+                    "readAuthSession" -> result.success(com.terrastep.fyp.security.SessionVault(this).read())
+                    "writeAuthSession" -> {
+                        try {
+                            com.terrastep.fyp.security.SessionVault(this).write(call.argument<String>("value"))
+                            result.success(null)
+                        } catch (_: Exception) { result.error("VAULT", "Could not securely save session", null) }
+                    }
+                    "deleteLocalHistory" -> {
+                        lifecycleScope.launch {
+                            svc?.finishWalk()
+                            svc?.stopLocationPreview()
+                            withContext(Dispatchers.IO) {
+                                val dao = TerrastepDatabase.getInstance(this@MainActivity).walkDao()
+                                dao.getAllSessions().forEach { s ->
+                                    s.gpxFilePath?.let { File(it).delete() }
+                                    dao.deleteTrackPoints(s.sessionId)
+                                    dao.deleteSession(s.sessionId)
+                                }
+                            }
+                            result.success(null)
+                        }
+                    }
                     "startLocationPreview" -> {
                         result.success(svc?.startLocationPreview() ?: emptyMap<String, Any?>())
                     }
@@ -124,7 +146,11 @@ class MainActivity : FlutterActivity() {
                                             "lon" to pt.longitude,
                                             "ele" to pt.altitudeMeters,
                                             "steps" to pt.cumulativeSessionSteps,
-                                            "segmentIndex" to pt.segmentIndex
+                                            "segmentIndex" to pt.segmentIndex,
+                                            "timestampUtcMs" to pt.timestampUtcMs,
+                                            "elapsedRealtimeMs" to pt.elapsedRealtimeMs,
+                                            "accuracy" to pt.horizontalAccuracyMeters.toDouble(),
+                                            "mock" to pt.isMock
                                         )
                                     }
                                 )

@@ -1,5 +1,6 @@
 package com.terrastep.fyp.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -37,5 +38,6 @@ data class TrackPointEntity(
     val timestampUtcMs: Long,
     val elapsedRealtimeMs: Long,
     val cumulativeSessionSteps: Int,
+    @ColumnInfo(defaultValue = "1") val isMock: Boolean = true, // Legacy evidence is untrusted.
     val hexCellId: String // Inert legacy column; new points store an empty string.
 )

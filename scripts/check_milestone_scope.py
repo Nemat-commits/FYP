@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Regression check for intentionally excluded milestone functionality."""
+"""Regression checks for real-data-only tracking and server-owned competitive results."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 source = root / 'android/app/src/main/kotlin/com/terrastep/fyp'
 checks = {
-    'lib/ui/screens/live_map_screen.dart': ['hex-grid', 'hexPolygons', 'visitedHexCount', 'currentHexId'],
+    'lib/ui/screens/live_map_screen.dart': ['generateDemoWalk'],
     'lib/services/native_tracker_bridge.dart': ['generateDemoWalk'],
     'lib/ui/screens/gpx_history_screen.dart': ['generateDemoWalk', 'Generate Abbottabad', 'auto_fix_high'],
     'lib/ui/screens/user_screen.dart': ['getSessionDetail', 'CustomPaint', '_PathPainter', 'Offset'],
@@ -17,10 +17,10 @@ for filename, forbidden in checks.items():
     text = (root / filename).read_text()
     for token in forbidden:
         assert token not in text, f'{filename}: out-of-scope token {token!r}'
-assert not (source / 'geo/HexGridEngine.kt').exists(), 'Hex engine must not be compiled'
+assert not (source / 'geo/HexGridEngine.kt').exists(), 'Client hex claims must not be compiled'
 # Legacy schema columns must remain, with unchanged names/types, to avoid data loss.
 entities = (source / 'db/Entities.kt').read_text()
 assert 'val visitedHexIdsJson: String' in entities
 assert 'val hexCellId: String' in entities
-assert 'version = 1' in (source / 'db/TerrastepDatabase.kt').read_text()
-print('Scope checks passed: no active hex/demo features or User route renderer; Room v1 compatibility retained.')
+assert 'version = 2' in (source / 'db/TerrastepDatabase.kt').read_text()
+print('Scope checks passed: no simulated walks or profile route renderer; native Room v2 migration preserves v1 data. Server alone awards territory.')
