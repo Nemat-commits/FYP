@@ -1,0 +1,47 @@
+name: Publish archived v0.3.3 only
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish existing APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '^version: 0.3.3+33$' pubspec.yaml || { echo 'This archived workflow cannot publish a newer APK as v0.3.3.'; exit 1; }
+          sha256sum -c releases/SHA256SUMS
+          cp releases/terrastep-milestone30-arm64.apk /tmp/terrastep-v0.3.3-arm64.apk
+          cd /tmp
+          sha256sum terrastep-v0.3.3-arm64.apk > SHA256SUMS
+          cd "$GITHUB_WORKSPACE"
+          cat > /tmp/release-notes.md <<'EOF'
+          ## Terrastep v0.3.3 (build 33)
+          Install **terrastep-v0.3.3-arm64.apk** below on an ARM64 Android phone (Android 8.0+).
+
+          - Live walking map, location marker, steps and GPS distance with stationary-drift filtering.
+          - GPX history, XML inspection, Downloads export and sharing.
+          - User: editable local name and completed distance in kilometres.
+          - Hex functionality, demo generation and User route drawings removed.
+
+          This is the existing verified APK from main commit 1412d9728311984d34cb3360b18357da1277761c, not a new rebuild.
+          CI analysis, scope checks, Flutter tests, GPS-policy tests and APK build passed in run 44234547393. Physical-device validation remains necessary.
+
+          Evaluation APK uses debug signing. If an update fails due to a signature mismatch, export important GPX files before uninstalling; uninstalling removes local app data.
+
+          [Implementation and code explanation](https://github.com/Nemat-commits/FYP/blob/main/docs/TERRASTEP_IMPLEMENTATION.md)
+          EOF
+          if gh release view v0.3.3 >/dev/null 2>&1; then
+            gh release upload v0.3.3 /tmp/terrastep-v0.3.3-arm64.apk /tmp/SHA256SUMS --clobber
+            gh release edit v0.3.3 --draft=false --latest --title "Terrastep v0.3.3 — Core Walking & GPX" --notes-file /tmp/release-notes.md
+          else
+            gh release create v0.3.3 --target 1412d9728311984d34cb3360b18357da1277761c --latest --title "Terrastep v0.3.3 — Core Walking & GPX" --notes-file /tmp/release-notes.md /tmp/terrastep-v0.3.3-arm64.apk /tmp/SHA256SUMS
+          fi

@@ -2,4 +2,5 @@
 <paths>
     <external-files-path name="gpx_files" path="gpx/" />
     <files-path name="internal_gpx" path="gpx/" />
+    <cache-path name="account_exports" path="exports/" />
 </paths>

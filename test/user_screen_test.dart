@@ -31,7 +31,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: UserScreen(active: true)));
     await tester.pumpAndSettle();
     expect(find.text('Nemat'), findsOneWidget);
-    expect(find.text('Path covered'), findsOneWidget);
+    expect(find.text('Total distance'), findsOneWidget);
     expect(find.text('1.25 km'), findsOneWidget);
     expect(find.text('30% Check'), findsNothing);
   });

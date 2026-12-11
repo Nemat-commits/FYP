@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'screens/live_map_screen.dart';
-import 'screens/gpx_history_screen.dart';
+import 'screens/league_screen.dart';
+import '../services/cloud_service.dart';
 import 'screens/user_screen.dart';
+import 'screens/account_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -10,7 +12,20 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  @override void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); CloudService.instance.addListener(_accountChanged); CloudService.instance.sync(); WidgetsBinding.instance.addPostFrameCallback((_) => _accountChanged()); }
+  @override void dispose() { WidgetsBinding.instance.removeObserver(this); CloudService.instance.removeListener(_accountChanged); super.dispose(); }
+  @override void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) { CloudService.instance.consumeAuthLink(); CloudService.instance.sync(); } }
+  bool _recoveryOpen = false;
+  void _accountChanged() {
+    if (!mounted || _recoveryOpen || !CloudService.instance.recoveryRequested) return;
+    _recoveryOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountScreen(recoverySession: true)));
+      _recoveryOpen = false;
+    });
+  }
   int _currentIndex = 0;
 
   @override
@@ -19,8 +34,8 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          const LiveMapScreen(),
-          const GpxHistoryScreen(),
+          LiveMapScreen(active: _currentIndex == 0),
+          const LeagueScreen(),
           UserScreen(active: _currentIndex == 2),
         ],
       ),
@@ -31,17 +46,17 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map),
-            label: 'Start & Map',
+            label: 'Start',
           ),
           NavigationDestination(
-            icon: Icon(Icons.route_outlined),
-            selectedIcon: Icon(Icons.route),
-            label: 'GPX & History',
+            icon: Icon(Icons.emoji_events_outlined),
+            selectedIcon: Icon(Icons.emoji_events),
+            label: 'League',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
-            label: 'User',
+            label: 'Me',
           ),
         ],
       ),

@@ -1,0 +1,7 @@
+{
+  "name": "terrastep-pilot-review-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {"test":"node --test"},
+  "dependencies": {"h3-js":"4.2.1"}
+}

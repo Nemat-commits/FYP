@@ -20,8 +20,8 @@ class NativeTrackerBridge {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  static Future<Map<String, dynamic>> startWalk() async {
-    final res = await _methods.invokeMethod('startWalk');
+  static Future<Map<String, dynamic>> startWalk({String? ownerId, double? weightKg}) async {
+    final res = await _methods.invokeMethod('startWalk', {'ownerId': ownerId, 'weightKg': weightKg});
     return Map<String, dynamic>.from(res as Map);
   }
 
