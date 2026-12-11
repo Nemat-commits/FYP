@@ -45,8 +45,8 @@ class _AccountScreenState extends State<AccountScreen> {
     appBar: AppBar(title: const Text('Your account')),
     body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560),child: ListView(
       padding: const EdgeInsets.all(24),children: [
-        PageIntro(eyebrow: 'Terrastep / Private by default',title: (_recover || widget.recoverySession) ? 'Find your way back.' : _create ? 'A fresh path.' : 'Welcome back.',
-          subtitle: 'Keep your walks private. Join the local competition only when you choose.'),
+        PageIntro(eyebrow: 'Terrastep / Private by default',title: (_recover || widget.recoverySession) ? 'Reset password' : _create ? 'Create account' : 'Sign in',
+          subtitle: 'Private activity backup. Optional local competition.'),
         GlassPanel(child: Form(key: _form,child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
           if (!widget.recoverySession) TextFormField(controller: _email,keyboardType: TextInputType.emailAddress,autofillHints: const [AutofillHints.email],
             decoration: const InputDecoration(labelText: 'Email'),validator: (s) => s != null && RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(s.trim()) ? null : 'Enter a valid email'),

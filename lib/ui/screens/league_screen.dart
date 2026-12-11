@@ -48,7 +48,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
     final rows=(data?[weekly?'weekly':'entries'] as List?)??[];
     return Scaffold(appBar:AppBar(title:const Text('League'),actions:[IconButton(tooltip:'Settings',icon:const Icon(Icons.tune),onPressed:()async{await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SettingsScreen()));_load();})]),
       body:RefreshIndicator(onRefresh:_load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(20),children:[
-        const PageIntro(eyebrow:'Abbottabad / Adult pilot',title:'Small steps.\nShared ground.',subtitle:'Friendly competition. Room to rest. No live opponent locations.'),
+        const PageIntro(eyebrow:'Abbottabad / Adult pilot',title:'Local standings',subtitle:'Weekly minutes and season territory. No routes or live locations.'),
         GlassPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[Icon(Icons.workspace_premium_outlined,color:Theme.of(context).colorScheme.primary),const SizedBox(width:12),Expanded(child:Text(previous?'Previous season':'Season ${((data?['season'] as num?)?.toInt()??0)+1}',style:Theme.of(context).textTheme.titleLarge))]),
           const SizedBox(height:12),const Text('28-day seasons · 7-day rolling influence\nPublic changes delayed at least 30 minutes'),
@@ -56,7 +56,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
         ])),const SizedBox(height:20),
         if(loading)const LinearProgressIndicator(),
         if(error!=null)Card(child:ListTile(title:Text(error!),trailing:IconButton(tooltip:'Retry',icon:const Icon(Icons.refresh),onPressed:_load))),
-        if(!CloudService.instance.signedIn)Card(child:ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Your next chapter starts here'),subtitle:const Text('Sign in in Me → Settings to see the private pilot board.')))
+        if(!CloudService.instance.signedIn)Card(child:ListTile(leading:const Icon(Icons.lock_outline),title:const Text('Sign in to view standings'),subtitle:const Text('Open Me to sign in. Competition is optional.')))
         else if(data?['reviewed_cells']==0)const Card(child:Padding(padding:EdgeInsets.all(20),child:Text('Ranked pilot not open yet. Walking areas must be reviewed for access and safety before territory can be awarded. Your private walks still count as fitness.')))
         else if(rows.isEmpty&&!loading)const Card(child:Padding(padding:EdgeInsets.all(24),child:Text('No published results yet. Verified territory appears after the privacy delay.'))),
         ...rows.asMap().entries.map((entry){final row=Map<String,dynamic>.from(entry.value as Map);final me=row['id']==CloudService.instance.userId;

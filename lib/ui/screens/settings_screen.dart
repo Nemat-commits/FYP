@@ -117,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override Widget build(BuildContext context) => AnimatedBuilder(animation: cloud,builder: (context,_) => Scaffold(
     appBar: AppBar(title: const Text('Settings & privacy')),
     body: ListView(padding: const EdgeInsets.all(20),children: [
-      const PageIntro(eyebrow: 'Your pace. Your privacy.',title: 'Make it yours.',subtitle: 'A walking companion, not another reason to rush.'),
+      const PageIntro(eyebrow: 'Preferences',title: 'Settings & privacy',subtitle: 'Appearance, account and data controls.'),
       if (_busy) const LinearProgressIndicator(),
       if (_message != null) Padding(padding: const EdgeInsets.all(12),child: Text(_message!)),
       GlassPanel(child: Column(children: [

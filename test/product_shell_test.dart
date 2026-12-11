@@ -28,7 +28,7 @@ void main() {
   testWidgets('league has honest guest state, not fabricated winners', (tester) async {
     await tester.pumpWidget(MaterialApp(theme:AppAppearance.theme(Brightness.dark),home:const LeagueScreen()));
     await tester.pumpAndSettle();
-    expect(find.text('Your next chapter starts here'),findsOneWidget);
+    expect(find.text('Sign in to view standings'),findsOneWidget);
     expect(find.textContaining('Pine Crest'),findsNothing);
     expect(find.textContaining('Marketplace'),findsNothing);
   });
