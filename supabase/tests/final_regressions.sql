@@ -28,10 +28,10 @@ begin
  r:=public.verify_walk(sid,points||'[{}]'::jsonb||points);
  select sum(minutes) into total from public.contributions where user_id=v;
  if total>3 or total<2.8 or total<>trunc(total,6) then raise exception 'Malformed separator allowed replay: %',total; end if;
- update public.ownership_versions set created_at=now()-interval '31 minutes' where owner_id=v;
+ update public.ownership_versions set created_at=now()-interval '91 minutes' where owner_id=v;
  perform public.customize_territory('89aaaaaaaaaaaaa','Private style delay test','river');
  if exists(select 1 from jsonb_array_elements(public.get_pilot_map()->'features') f where f->'properties'->>'name'='Private style delay test') then raise exception 'Style privacy delay leaked'; end if;
- update public.territory_styles set created_at=now()-interval '31 minutes' where owner_id=v;
+ update public.territory_styles set created_at=now()-interval '91 minutes' where owner_id=v;
  if not exists(select 1 from jsonb_array_elements(public.get_pilot_map()->'features') f where f->'properties'->>'name'='Private style delay test') then raise exception 'Delayed style missing'; end if;
  perform set_config('request.jwt.claim.sub',u::text,true);
  begin perform public.customize_territory('89aaaaaaaaaaaaa','Not my cell','forest'); exception when raise_exception then blocked:=true; end;

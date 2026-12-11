@@ -10,5 +10,5 @@ begin
  end loop;
  if has_column_privilege('authenticated','public.profiles','suspended','UPDATE') or has_column_privilege('authenticated','public.player_reports','resolution','INSERT') then raise exception 'Client can change moderation'; end if;
  select pg_get_functiondef('public.verify_walk(uuid,jsonb)'::regprocedure) into definition;
- if position('trunc(dt/60,6)' in definition)=0 or position('not(cell_id=any(before_cells))' in definition)=0 or position('greatest(last_stamp,stamp)' in definition)=0 then raise exception 'Referee hardening missing'; end if;
+ if position('trunc(piece_seconds/60,6)' in definition)=0 or position('not(cell_id=any(before_cells))' in definition)=0 or position('greatest(last_stamp,stamp)' in definition)=0 then raise exception 'Referee hardening missing'; end if;
 end $$;

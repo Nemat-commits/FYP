@@ -17,6 +17,8 @@ Postgres—not Flutter—assigns reviewed H3 polygons, validates timestamp/elaps
 Public ownership and territory styling use snapshots delayed **at least 30 minutes**. Exact routes/live opponent locations are never exposed by the public read RPCs. Raw evidence is not persisted in application tables. Infrastructure log retention is a separate Supabase operator responsibility.
 
 ## Install / run
+**Final Android validation:** [successful run 48829192280](https://github.com/Nemat-commits/FYP/actions/runs/48829192280).
+
 The current evaluation APK is in [`releases/`](releases/README.md). Its historical filename is retained to avoid duplicate large binaries. Check `build-info.json`, `SHA256SUMS` and the linked successful workflow before distributing it; the older GitHub **v0.3.3 release is not this upgrade**.
 
 Pinned toolchain: Flutter **3.27.4**, Java **17**, AGP 8.5.2/Kotlin 1.9.22/Gradle 8.7, Mapbox **2.8.0**, compile SDK 35, ARM64/min SDK 26. Do not upgrade the toolchain to work around an unrelated local Flutter selection.

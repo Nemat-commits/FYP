@@ -22,7 +22,7 @@ begin
  if(select count(*) from public.contributions where user_id=u)<>count_before then raise exception 'Replay double-awarded'; end if;
  board:=public.get_league();
  if exists(select 1 from jsonb_array_elements(board->'entries') x where x->>'id'=u::text) then raise exception 'Public delay leaked'; end if;
- update public.ownership_versions set created_at=now()-interval '31 minutes' where owner_id=u;
+ update public.ownership_versions set created_at=now()-interval '91 minutes' where owner_id=u;
  board:=public.get_league();
  if not exists(select 1 from jsonb_array_elements(board->'entries') x where x->>'id'=u::text) then raise exception 'Delayed result missing'; end if;
  perform public.customize_territory('89fffffffffffff','Private export check','river');

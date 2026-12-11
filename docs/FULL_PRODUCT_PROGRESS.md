@@ -13,14 +13,14 @@ Specification: Product and Technical Plan. Explained Guide excluded by user dire
 | Sync | Room originals are account-bound durable work items; acknowledgement markers; foreground/timer reconnect attempts; idempotent summary and receipt keys; no automatic adoption of guest/another account's old walks |
 | Referee | Server-issued start tickets, versioned rules, UTC/elapsed/step/accuracy/mock checks, same-cell endpoint geometry, exclusion circles, conservative gap/overlap handling, caps, idempotent atomic awards |
 | Territory | Genuine resolution-9 H3 review tool; operator-reviewed polygons only; single-owner PK and global transaction lock; neutral/release/takeover rules; seven-day linear decay; owned-cell names/colors |
-| League | Weekly ranked-minute board, independent 28-day season ledger and previous-season board; >=30-minute ownership/style publication; hourly decay; no public routes/live locations/exact times |
+| League | Weekly ranked-minute board, independent 28-day season ledger and previous-season board; >=30-minute ownership/style publication in hourly buckets; hourly decay; no public routes/live locations/exact times |
 | Safety | Adult competition opt-in independent of fitness; private zones; report/block/unblock; unsafe-area reports; service-only moderation/suspension/audit; local history deletion; diagnostics/help |
 | Backend operations | Supabase RLS and explicit column/function grants, quotas, ticket retention, immutable rules registry, safe reviewed-cell admission |
 
 ## Remote changes
 Only Terrasetp (`iaoqwxcyjkpvpqwoszih`) was modified. The user explicitly authorized deleting all legacy application data. The old public schema, eight legacy scheduled jobs and obsolete unauthenticated `map-api` function were removed. Managed schemas/extensions, existing Auth identities and existing storage were deliberately preserved. This is not a claim that all prior Auth/storage data was purged.
 
-Migrations 001–012 are applied. 001 is a historical destructive bootstrap with a replay guard, **not** an upgrade procedure to rerun. Reconcile migration history before introducing CLI deployment. Email confirmation is enabled and the site/allowed callback is `io.terrastep.app://login-callback/`; refresh rotation is enabled. No private backend key is committed or shipped in Android.
+Migrations 001–014 are applied. 001 is a historical destructive bootstrap with a replay guard, **not** an upgrade procedure to rerun. Reconcile migration history before introducing CLI deployment. Email confirmation is enabled and the site/allowed callback is `io.terrastep.app://login-callback/`; refresh rotation is enabled. No private backend key is committed or shipped in Android.
 
 ## Executed validation
 - CI **48822494018**: Dart analysis, existing Flutter tests, native GPS-policy tests and ARM64 APK build **passed** for the first integrated shell/referee change.
@@ -52,3 +52,16 @@ Migrations 001–012 are applied. 001 is a historical destructive bootstrap with
 See `PILOT_OPERATIONS.md` for activation, moderation, retention and the phone checklist. Historical milestone documentation remains for architecture/history, not current scope.
 
 The final data-fidelity pass stores real fix timestamps/monotonic elapsed time, omits unavailable altitude/speed from GPX, treats legacy availability as unknown, and labels new walks generically rather than assigning an unobserved city. No invented elevation/speed is exported for new records. Legacy already-exported copies are not rewritten outside the app.
+
+Public read-model cutoffs are floored to an hourly bucket after the 30-minute delay (effective wait 30–90 minutes), rather than exposing an exactly shifted acceptance instant to frequent polling. Cross-midnight evidence intervals are split proportionally into fixed Asia/Karachi day buckets without double counting; each bucket has independent daily caps and cannot cross the ticket's season ledger. The live midnight/publication-boundary regression passed.
+
+## Final validated Android artifact
+- Source: `91103823971b78dc28e8812f1ccbc6cfbc9a1255` (v0.4.0+40).
+- Final CI: https://github.com/Nemat-commits/FYP/actions/runs/48829192280 — **SUCCESS**: guardrails, SQLite upgrade SQL checks, Dart analysis, Flutter/product/preview tests, H3 operator tests, native GPS-policy tests, ARM64 APK and publication.
+- Artifact: `releases/terrastep-milestone30-arm64.apk` (historical filename), 91,052,431 bytes.
+- SHA256: `7548ca65ca07fa754d485e817f753d6a35967d2b085357be7bbc8f5f7b461aa7`.
+- Downloaded back via Git; checksum and ZIP integrity verified. Native DEX includes ownership, observed movement and measurement-availability fields. Actual readable Flutter-rendered guest UI captures are under `docs/screenshots/`; they are not claimed to be physical-phone screenshots.
+- Backend-only migrations 013–014 and their rolled-back boundary tests were applied after that Android build; RPC contracts are unchanged. All 14 SQL migration files parse. Final project inventory has zero installed cells, activities, contributions, ownership/style rows: no synthetic fixture data was left live.
+- The follow-up handoff commit changes backend SQL/tests/documentation only; it does not alter the validated Android application source. No merge into main or public production release was performed.
+
+The implementation/build is delivered for evaluation. Full operational acceptance remains blocked by the human safety review, SMTP/email checks and real-phone checklist above; these have not been claimed as complete.

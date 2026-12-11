@@ -3,7 +3,7 @@
 ## Services and deployment
 Android talks to Supabase Auth and RLS-protected REST/RPC endpoints directly. No separate Vercel deployment is needed. Current project: **Terrasetp**, ref `iaoqwxcyjkpvpqwoszih`.
 
-Migrations 001–012 in `supabase/migrations/` have been applied through the connector (later additions must be checked against progress documentation). **001 is a destructive historical bootstrap, not an upgrade script.** It now refuses to run over an installed foundation. Do not blindly run `supabase db push` against this project or replay the reset; reconcile the connector's migration history first. All upgrades after the initial reset are additive/function-hardening changes. Managed auth/storage and installed extensions were preserved. The obsolete unauthenticated `map-api` Edge Function was removed.
+Migrations 001–014 in `supabase/migrations/` have been applied through the connector (later additions must be checked against progress documentation). **001 is a destructive historical bootstrap, not an upgrade script.** It now refuses to run over an installed foundation. Do not blindly run `supabase db push` against this project or replay the reset; reconcile the connector's migration history first. All upgrades after the initial reset are additive/function-hardening changes. Managed auth/storage and installed extensions were preserved. The obsolete unauthenticated `map-api` Edge Function was removed.
 
 ## Email setup
 Auth dashboard: https://supabase.com/dashboard/project/iaoqwxcyjkpvpqwoszih/auth/providers
@@ -49,7 +49,7 @@ Use Supabase's authenticated admin dashboard/SQL editor; there is intentionally 
 - `terrastep-ticket-retention`: discard tickets older than 72 hours.
 - Legacy commerce/territory jobs were removed. Harmless `keepalive` remains.
 - Raw point evidence is a transient RPC payload, not an application table. Audit Supabase/API/database logging and set restricted infrastructure log retention separately; application SQL alone cannot promise vendor log erasure.
-- Derived contributions remain service-only for season/audit calculations; ownership snapshots are published after >=30 minutes, without public timestamps. Previous seasons are isolated and stop accepting results after finalization.
+- Derived contributions remain service-only for season/audit calculations; ownership snapshots are published in hourly buckets after 30–90 minutes, without public timestamps. Previous seasons are isolated and stop accepting results after finalization.
 - Private exclusion zones prevent future contribution credit; they cannot retract copies of previously observed public results. Opt-out hides the identity from current read APIs, but screenshots/exports held by others cannot be revoked.
 - Account deletion removes Auth identity and cascades private activity, receipts, contributions, tickets, styles, badges, blocks/zones/reports. Historical ownership/audit identity references are nulled. Local app records/GPX/cache exports are removed. Exported Downloads/shared copies and provider backups/logs require their own retention policy.
 
