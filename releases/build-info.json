@@ -1,0 +1,9 @@
+{
+  "version": "0.4.0+40",
+  "source_commit": "3aa3e95352e77be8bdad7c9895e42c99dc60d210",
+  "validation_run": "48826193071",
+  "flutter": "3.27.4",
+  "java": 17,
+  "architecture": "arm64",
+  "ranked_activation": "reviewed pilot cells required"
+}
