@@ -55,6 +55,7 @@ class StepCounterManager(
         accumulatedStepsBeforePause = currentSessionSteps
         currentSegmentBaseline = null
         isPaused = true
+        sensorManager.unregisterListener(this)
         lastStepActivityMs = null
     }
 
@@ -62,6 +63,7 @@ class StepCounterManager(
         if (!isRecording || !isPaused) return
         currentSegmentBaseline = null
         isPaused = false
+        registerSensors()
     }
 
     fun stopSession() {

@@ -17,6 +17,7 @@ class CloudService extends ChangeNotifier {
   static const _vault = MethodChannel('com.terrastep.fyp/methods');
   Map<String, dynamic>? _session;
   Map<String, dynamic>? profile;
+  List<String> achievements = [];
   final receipts = <String, Map<String, dynamic>>{};
   String? syncError;
   bool syncing = false;
@@ -68,7 +69,7 @@ class CloudService extends ChangeNotifier {
         final user = await _http('GET', '/auth/v1/user');
         await _saveSession({..._session!, 'user': user});
       } catch (_) { _session = prior; rethrow; }
-      profile = null; receipts.clear();
+      profile = null; receipts.clear(); achievements.clear();
       recoveryRequested = values['type'] == 'recovery';
       await loadProfile();
       notifyListeners();
@@ -136,6 +137,7 @@ class CloudService extends ChangeNotifier {
         authenticated: false, body: {'email': email.trim(), 'password': password});
     if (data is Map && data['access_token'] != null) {
       await _saveSession(Map<String, dynamic>.from(data));
+      profile = null; receipts.clear(); achievements.clear();
       await loadProfile();
       unawaited(sync());
       return 'Signed in.';
@@ -165,7 +167,7 @@ class CloudService extends ChangeNotifier {
     if (syncing) throw const CloudException('Please wait for sync to finish.');
     try { await _http('POST', '/auth/v1/logout'); } catch (_) { /* Always allow local sign-out. */ }
     await _vault.invokeMethod('writeAuthSession', {'value': null});
-    _session = null; profile = null; receipts.clear(); syncError = null; notifyListeners();
+    _session = null; profile = null; receipts.clear(); achievements.clear(); syncError = null; notifyListeners();
   }
   Future<void> loadProfile() async {
     final uid = userId;
@@ -208,7 +210,7 @@ class CloudService extends ChangeNotifier {
       for (final s in sessions) {
         if (uid != userId) break;
         final id = s['sessionId'] as String;
-        if (s['status'] != 'COMPLETED' || prefs.getString('walk_owner_$id') != uid) continue;
+        if (s['status'] != 'COMPLETED' || (s['ownerId'] ?? prefs.getString('walk_owner_$id')) != uid) continue;
         if (prefs.getBool('synced_${uid}_$id') == true) continue;
         final summary = activityPayload(s, uid);
         await _http('POST', '/rest/v1/activities?on_conflict=user_id,client_id', body: summary,
@@ -220,6 +222,8 @@ class CloudService extends ChangeNotifier {
       final rows = await _http('GET', '/rest/v1/verification_receipts?select=*&order=decided_at.desc&limit=500') as List;
       receipts.clear();
       for (final row in rows) { receipts[row['client_id'] as String] = Map<String, dynamic>.from(row as Map); }
+      final badges = await _http('GET','/rest/v1/achievements?select=badge_id') as List;
+      achievements = badges.map((dynamic row) => row['badge_id'] as String).toList();
       await loadProfile();
     } catch (e) { syncError = e.toString(); }
     finally { syncing = false; notifyListeners(); }
@@ -231,6 +235,8 @@ class CloudService extends ChangeNotifier {
     'ended_at': DateTime.fromMillisecondsSinceEpoch((s['endTimeUtcMs'] as num).toInt(), isUtc: true).toIso8601String(),
     'active_seconds': ((s['movingDurationMs'] as num).toInt() / 1000).floor(),
     'distance_m': s['totalDistanceMeters'], 'measured_steps': s['totalSteps'],
+    'moving_seconds': ((s['observedMovingMs'] as num?)?.toInt() ?? 0) ~/ 1000,
+    'estimated_active_kcal': s['estimatedActiveKcal'], 'calorie_model': s['calorieModel'], 'weight_kg_snapshot': s['weightKg'],
   };
 
   Future<List<Map<String,dynamic>>> getCloudActivities() async {
@@ -238,6 +244,8 @@ class CloudService extends ChangeNotifier {
     return rows.map((dynamic row) => <String,dynamic>{
       'sessionId': row['client_id'], 'title': row['title'], 'totalSteps': row['measured_steps'],
       'totalDistanceMeters': row['distance_m'], 'status': 'COMPLETED',
+      'observedMovingMs': (row['moving_seconds'] as num? ?? 0)*1000,
+      'estimatedActiveKcal': row['estimated_active_kcal'], 'calorieModel': row['calorie_model'],
     }).toList();
   }
 
@@ -246,7 +254,7 @@ class CloudService extends ChangeNotifier {
     await _http('POST', '/rest/v1/privacy_zones', body: {'user_id': userId, 'latitude': lat, 'longitude': lon, 'radius_m': radius});
   }
   Future<void> deleteZone(String id) async => _http('DELETE', '/rest/v1/privacy_zones?id=eq.$id');
-  Future<void> report(String subject, String reason) async {
+  Future<void> report(String? subject, String reason) async {
     await _http('POST', '/rest/v1/player_reports', body: {'reporter_id': userId, 'subject_id': subject, 'reason': reason});
   }
   Future<void> block(String subject) async {
@@ -255,7 +263,7 @@ class CloudService extends ChangeNotifier {
   }
   Future<String> exportAccount() async {
     final data = <String, dynamic>{'exported_at': DateTime.now().toUtc().toIso8601String(), 'email': email};
-    for (final table in ['profiles','activities','verification_receipts','privacy_zones','player_reports','player_blocks']) {
+    for (final table in ['profiles','activities','verification_receipts','privacy_zones','player_reports','player_blocks','achievements']) {
       final all = <dynamic>[];
       for (var offset = 0;; offset += 500) {
         final rows = await _http('GET', '/rest/v1/$table?select=*&limit=500&offset=$offset') as List;
@@ -264,7 +272,22 @@ class CloudService extends ChangeNotifier {
       }
       data[table] = all;
     }
+    data['ranked_data'] = await rpc('export_my_ranked_data');
     return const JsonEncoder.withIndent('  ').convert(data);
+  }
+  Future<String> exportAccountFile() async {
+    final text = await exportAccount();
+    return (await _vault.invokeMethod<String>('writeAccountExport', {'json':text}))!;
+  }
+  Future<List<dynamic>> getBlockedPlayers() async => await _http('GET', '/rest/v1/player_blocks?select=blocked_id') as List;
+  Future<void> unblock(String id) async { await _http('DELETE','/rest/v1/player_blocks?blocked_id=eq.$id'); }
+  Future<void> clearLocalHistory() async {
+    if (syncing) throw const CloudException('Wait for sync to finish first.');
+    await _vault.invokeMethod('deleteLocalHistory');
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys().where((k) => k.startsWith('walk_owner_') || k.startsWith('synced_')).toList()) {
+      await prefs.remove(key);
+    }
   }
   Future<void> deleteAccount() async {
     if (syncing) throw const CloudException('Wait for sync to finish before deleting.');

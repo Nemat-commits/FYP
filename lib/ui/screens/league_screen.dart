@@ -60,7 +60,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
         else if(data?['reviewed_cells']==0)const Card(child:Padding(padding:EdgeInsets.all(20),child:Text('Ranked pilot not open yet. Walking areas must be reviewed for access and safety before territory can be awarded. Your private walks still count as fitness.')))
         else if(rows.isEmpty&&!loading)const Card(child:Padding(padding:EdgeInsets.all(24),child:Text('No published results yet. Verified territory appears after the privacy delay.'))),
         ...rows.asMap().entries.map((entry){final row=Map<String,dynamic>.from(entry.value as Map);final me=row['id']==CloudService.instance.userId;
-          return Card(child:ListTile(minVerticalPadding:16,leading:CircleAvatar(child:Text('${entry.key+1}')),title:Text('${row['nickname']}${me?' · You':''}'),subtitle:Text(weekly?'${row['minutes']} ranked minutes':'${row['cells']} cells'),trailing:me?const Icon(Icons.person_outline):const Icon(Icons.more_horiz),onTap:()=>_player(row)));}),
+          return Card(child:ListTile(minVerticalPadding:16,leading:CircleAvatar(backgroundColor:avatarColor(row['avatar'] as String?),foregroundColor:Colors.white,child:Text('${entry.key+1}')),title:Text('${row['nickname']}${me?' · You':''}'),subtitle:Text(weekly?'${row['minutes']} ranked minutes':'${row['cells']} cells'),trailing:me?const Icon(Icons.person_outline):const Icon(Icons.more_horiz),onTap:()=>_player(row)));}),
         const SizedBox(height:20),const Text('Daily limits: 6 minutes per cell · 45 minutes total. Fitness continues beyond the cap. Tap another player for report and block controls.'),
       ])));
   }

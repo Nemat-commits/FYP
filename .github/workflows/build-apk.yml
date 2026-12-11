@@ -17,7 +17,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Check real-data and native compatibility guardrails
-        run: python3 scripts/check_milestone_scope.py
+        run: |
+          python3 scripts/check_milestone_scope.py
+          python3 scripts/test_local_migrations.py
 
       - name: Verify Mapbox build configuration
         env:
@@ -108,9 +110,21 @@ jobs:
           mkdir -p releases
           cp build/app/outputs/flutter-apk/app-release.apk releases/terrastep-milestone30-arm64.apk
           sha256sum releases/terrastep-milestone30-arm64.apk > releases/SHA256SUMS
+          python3 - <<'PYINFO'
+          import json, os
+          from pathlib import Path
+          Path('releases/build-info.json').write_text(json.dumps({
+              'version': '0.4.0+40', 'source_commit': os.environ['GITHUB_SHA'],
+              'validation_run': os.environ['GITHUB_RUN_ID'],
+              'flutter': '3.27.4', 'java': 17, 'architecture': 'arm64',
+              'ranked_activation': 'reviewed pilot cells required'
+          }, indent=2) + '\n')
+          PYINFO
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add releases/terrastep-milestone30-arm64.apk releases/SHA256SUMS
+          mkdir -p docs/screenshots
+          cp previews/*.png docs/screenshots/
+          git add releases/terrastep-milestone30-arm64.apk releases/SHA256SUMS releases/build-info.json docs/screenshots
           git diff --cached --quiet && exit 0
           git commit -m "Publish installable Terrastep ARM64 APK [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"

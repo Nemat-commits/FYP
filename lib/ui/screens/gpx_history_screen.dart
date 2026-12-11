@@ -49,7 +49,7 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.78,
@@ -81,7 +81,7 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
               ),
               Text(
                 'File: $path',
-                style: const TextStyle(fontSize: 11, color: Colors.white60),
+                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const Divider(height: 20),
               Expanded(
@@ -151,8 +151,10 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                   const SizedBox(height: 6),
                                   Text(
                                     '$steps steps • ${(distM / 1000.0).toStringAsFixed(2)} km',
-                                    style: const TextStyle(color: Color(0xFF34D399)),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.primary),
                                   ),
+                                  if ((s['observedMovingMs'] as num? ?? 0)>0) Text('${((s['observedMovingMs'] as num)/60000).toStringAsFixed(1)} min observed walking'),
+                                  if (s['estimatedActiveKcal'] != null) Text('${(s['estimatedActiveKcal'] as num).toStringAsFixed(0)} estimated active kcal · MET 3.8 model, not a measurement'),
                                   AnimatedBuilder(animation: CloudService.instance, builder: (_, __) {
                                     final receipt = CloudService.instance.receipts[sessionId];
                                     return Padding(padding: const EdgeInsets.only(top: 10), child: Text(receipt == null ? 'Private fitness · not verified for competition' : '${receipt['status'].toString().replaceAll('_', ' ')} · ${receipt['reason']}'));
@@ -162,7 +164,7 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       gpxPath,
-                                      style: const TextStyle(fontSize: 11, color: Colors.white54),
+                                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     ),
                                   ],
                                   const SizedBox(height: 10),

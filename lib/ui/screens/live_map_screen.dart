@@ -60,6 +60,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
 
   Future<void> _onMapCreated(MapboxMap mapboxMap) async {
     _mapboxMap = mapboxMap;
+    // Keep provider logo/attribution visible above, not behind, the bottom HUD.
+    await mapboxMap.logo.updateSettings(LogoSettings(position: OrnamentPosition.TOP_LEFT,marginTop:130,marginLeft:16));
+    await mapboxMap.attribution.updateSettings(AttributionSettings(position: OrnamentPosition.TOP_LEFT,marginTop:165,marginLeft:16));
   }
 
   @override
@@ -71,7 +74,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && widget.active && _telemetry['status'] != 'IDLE') _enableLocation();
+    if (state == AppLifecycleState.resumed && widget.active && _telemetry['status'] == 'RECORDING') _enableLocation();
     if (state == AppLifecycleState.paused) NativeTrackerBridge.stopLocationPreview();
   }
 
@@ -110,7 +113,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       if (permissions[Permission.activityRecognition]?.isGranted != true) {
         throw Exception('Allow physical activity permission to record steps.');
       }
-      final result = await NativeTrackerBridge.startWalk();
+      if (permissions[Permission.notification]?.isGranted != true) throw Exception('Allow notifications so tracking controls remain visible while you walk.');
+      final result = await NativeTrackerBridge.startWalk(ownerId: CloudService.instance.userId, weightKg: CloudService.instance.profile?['age_band'] == '19_59' ? (CloudService.instance.profile?['weight_kg'] as num?)?.toDouble() : null);
       final id = result['sessionId'] as String?;
       if (id != null) await CloudService.instance.bindWalk(id);
     } catch (e) {
@@ -153,7 +157,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       await map.style.addSource(GeoJsonSource(id: 'pilot-territory', data: jsonEncode({'type':'FeatureCollection','features':[]})));
       await map.style.addLayer(FillLayer(id: 'pilot-fill', sourceId: 'pilot-territory', fillColor: 0xFF12936B, fillOpacity: 0.22));
       await map.style.addLayer(LineLayer(id: 'pilot-outline', sourceId: 'pilot-territory', lineColor: 0xFF79E4B5, lineWidth: 1.5));
-      await map.style.setStyleLayerProperty('pilot-fill', 'fill-color', ['case', ['==', ['get','mine'], true], '#12936B', ['==', ['get','owned'], true], '#C69845', '#71867C']);
+      await map.style.setStyleLayerProperty('pilot-fill', 'fill-color', ['case', ['==', ['get','owned'], true], ['match', ['get','color'], 'river', '#225EA8', 'sunrise', '#985218', '#12936B'], '#71867C']);
+      await map.style.addLayer(SymbolLayer(id:'pilot-labels',sourceId:'pilot-territory',textField:'{name}',textSize:11,textColor:0xFF143C2D,textHaloColor:0xFFFFFFFF,textHaloWidth:1));
       _layersInitialized = true;
       await _loadTerritory();
       await _updateMapLayersAndCamera(_telemetry);
@@ -294,7 +299,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
           ]),const SizedBox(height: 16),
           if (status == 'IDLE') ...[
             FilledButton.icon(onPressed: _busy ? null : _startWalk,icon: const Icon(Icons.play_arrow_rounded),label: Text(_busy ? 'Preparing walk…' : 'Start walk')),
-            const SizedBox(height: 8),const Text('Private fitness first. Ranked credit needs an online ticket, competition opt-in and reviewed pilot cells.',style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 8),const Text('Location and steps are used during recording, including screen-off. Finish stops recording. Ranked credit needs an online ticket, competition opt-in and reviewed pilot cells.',style: TextStyle(fontSize: 12)),
           ] else Wrap(spacing: 12,runSpacing: 8,children: [
             OutlinedButton.icon(onPressed: _busy ? null : () async {
               try { if (status == 'RECORDING') { await NativeTrackerBridge.pauseWalk(); } else { await NativeTrackerBridge.resumeWalk(); } }

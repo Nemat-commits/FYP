@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [WalkSessionEntity::class, TrackPointEntity::class],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class TerrastepDatabase : RoomDatabase() {
@@ -26,6 +26,17 @@ abstract class TerrastepDatabase : RoomDatabase() {
                 ).addMigrations(object : androidx.room.migration.Migration(1, 2) {
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE track_points ADD COLUMN isMock INTEGER NOT NULL DEFAULT 1")
+                    }
+                }, object : androidx.room.migration.Migration(2, 3) {
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE walk_sessions ADD COLUMN ownerId TEXT DEFAULT NULL")
+                    }
+                }, object : androidx.room.migration.Migration(3, 4) {
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE walk_sessions ADD COLUMN observedMovingMs INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("ALTER TABLE walk_sessions ADD COLUMN estimatedActiveKcal REAL DEFAULT NULL")
+                        db.execSQL("ALTER TABLE walk_sessions ADD COLUMN calorieModel TEXT DEFAULT NULL")
+                        db.execSQL("ALTER TABLE walk_sessions ADD COLUMN weightKg REAL DEFAULT NULL")
                     }
                 }).build().also { INSTANCE = it }
             }

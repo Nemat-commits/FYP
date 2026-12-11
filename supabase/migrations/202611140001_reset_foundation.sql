@@ -1,5 +1,10 @@
 -- DESTRUCTIVE: authorized reset of Terrasetp's legacy application schema.
 -- Managed auth/storage schemas and installed extensions are deliberately retained.
+do $$ begin
+ if to_regclass('public.verification_receipts') is not null then
+  raise exception 'Refusing to reset an installed Terrastep foundation. Do not replay migration 001.';
+ end if;
+end $$;
 select cron.unschedule(jobid) from cron.job where jobname in
  ('prune-decayed','refresh-lb-global','refresh-lb-local','ensure-partition',
  'drop-old-events','vortex-expire-reservations','vortex-refresh-facets','vortex-inventory-aging');

@@ -22,5 +22,5 @@ assert not (source / 'geo/HexGridEngine.kt').exists(), 'Client hex claims must n
 entities = (source / 'db/Entities.kt').read_text()
 assert 'val visitedHexIdsJson: String' in entities
 assert 'val hexCellId: String' in entities
-assert 'version = 2' in (source / 'db/TerrastepDatabase.kt').read_text()
-print('Scope checks passed: no simulated walks or profile route renderer; native Room v2 migration preserves v1 data. Server alone awards territory.')
+assert 'version = 4' in (source / 'db/TerrastepDatabase.kt').read_text()
+print('Scope checks passed: no simulated walks or profile route renderer; native Room v4 migrations preserves v1 data. Server alone awards territory.')

@@ -1,25 +1,15 @@
-# Terrastep v0.3.3 — core milestone scope
+# Terrastep Android pilot — v0.4.0+40
 
-- Live walking map, one location dot, steps, distance, cadence, recording controls.
-- GPX history, XML inspection/copy, Downloads export and Android share.
-- User: editable local name and completed walking distance in km only.
-- **No hex functionality, demo generator, or User route drawing.**
+`terrastep-milestone30-arm64.apk` is the **historically named output path**, now used for the upgraded pilot. It is not an assertion that the APK still has the old milestone scope. The current app has Start / League / Me and no Marketplace.
 
-Full project history, problems/solutions, architecture, function reference, build
-instructions and testing limitations: [Implementation document](../docs/TERRASTEP_IMPLEMENTATION.md).
+After a successful build, `build-info.json` records the source commit and validation run that produced this file. Until that job finishes, an existing APK can still be an earlier build. Always check metadata and checksum together.
 
-## APK
+```sh
+sha256sum -c releases/SHA256SUMS
+```
 
-`terrastep-milestone30-arm64.apk` is produced by GitHub Actions for ARM64 Android
-(API 26+), with the configured Mapbox Actions secret injected at build time.
-Verify from repository root: `sha256sum -c releases/SHA256SUMS`.
-It is a release-mode **evaluation APK signed with a debug key**, not a production
-Play Store build. Android may require reinstalling if a runner's signing key
-changes. Export important GPX files before uninstalling: app-local data is removed.
+ARM64, Android 8.0/API 26 or newer. Evaluation release-mode APK, **debug-signed**, not a production Play Store release. A CI runner's debug signing key can differ from your installed build. **Export important GPX first before any uninstall.** Rebuilding through your existing Android Studio setup preserves its local signing key. Room migrations preserve old records when updating with compatible signing; reinstalling does not.
 
-The publication bot updates the APK after successful checks/build/tests. Until
-that run completes, a pre-existing APK can still be the previous version; verify
-the release commit/run before distributing it.
+Accounts and private backup are configured for Terrasetp. Ranked play is intentionally closed until the organizer installs reviewed safe cells. No demo walks or fabricated winners are included.
 
-Physical GPS, sensor batching, background battery limits and OS share/export
-behaviour must be checked on the target phone; CI does not emulate a real walk.
+The GitHub v0.3.3 release remains historical and must not be overwritten with this APK. See the root README and `docs/PILOT_OPERATIONS.md` for activation and physical-device checks.

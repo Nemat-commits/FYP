@@ -64,3 +64,9 @@ class PageIntro extends StatelessWidget {
       const SizedBox(height: 8),Text(subtitle,style: Theme.of(context).textTheme.bodyLarge),
     ]));
 }
+
+Color avatarColor(String? avatar) => switch(avatar) {
+  'river' => const Color(0xFF225EA8),
+  'sunrise' => const Color(0xFF985218),
+  _ => const Color(0xFF12644A),
+};

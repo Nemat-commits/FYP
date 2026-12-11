@@ -63,7 +63,7 @@ class _UserScreenState extends State<UserScreen> {
   }
 
   Future<void> _editName() async {
-    final controller = TextEditingController(text: _name);
+    final controller = TextEditingController(text: CloudService.instance.signedIn ? (CloudService.instance.profile?['nickname'] as String? ?? 'Walker') : _name);
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -108,8 +108,15 @@ class _UserScreenState extends State<UserScreen> {
       if (goal != null && _period==0) ...[
         const SizedBox(height: 12),LinearProgressIndicator(value: (steps/goal).clamp(0.0,1.0)),const SizedBox(height: 8),Text('Personal goal: $steps / $goal steps. Rest days are welcome.'),
       ],
-      if (_sessions.isNotEmpty) ...[const SizedBox(height: 12),const Chip(avatar: Icon(Icons.eco_outlined,size: 18),label: Text('First steps · first walk saved'))],
-      const SizedBox(height: 8),const Text('Recorded active time excludes pauses, but is not verified moving time. Calories are not shown without an appropriate personal model.',style: TextStyle(fontSize: 12)),
+      AnimatedBuilder(animation:CloudService.instance,builder:(_,__) {
+        final labels={'first_walk':'First steps · walk saved','ten_walks':'Finding rhythm · 10 walks','ten_km':'Explorer · 10 recorded km','first_claim':'First verified territory'};
+        final badges=CloudService.instance.achievements;
+        return Wrap(spacing:8,children:[
+          ...badges.map((id)=>Chip(avatar:const Icon(Icons.eco_outlined,size:18),label:Text(labels[id]??id))),
+          if(badges.isEmpty&&_sessions.isNotEmpty)const Chip(avatar:Icon(Icons.eco_outlined,size:18),label:Text('First steps · walk saved on device')),
+        ]);
+      }),
+      const SizedBox(height: 8),const Text('Active time excludes pauses. Observed walking and estimated active calories are in each activity. Calories require optional weight and the 19–59 age-band model; they never earn territory.',style: TextStyle(fontSize: 12)),
     ]));
   }
 
@@ -125,7 +132,7 @@ class _UserScreenState extends State<UserScreen> {
           const PageIntro(eyebrow: 'Your personal path', title: 'Every walk matters.', subtitle: 'Your fitness stays private. Your pace is enough.'),
           AnimatedBuilder(animation: CloudService.instance,builder: (_, __) {
             final name = CloudService.instance.signedIn ? (CloudService.instance.profile?['nickname'] as String? ?? 'Walker') : _name;
-            return Card(child: ListTile(leading: CircleAvatar(child: Text(name.substring(0,1).toUpperCase())),
+            return Card(child: ListTile(leading: CircleAvatar(backgroundColor:avatarColor(CloudService.instance.profile?['avatar'] as String?),foregroundColor:Colors.white,child: Text(name.substring(0,1).toUpperCase())),
               title: Text(name,style: const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
               trailing: IconButton(tooltip:'Edit name',icon:const Icon(Icons.edit_outlined),onPressed:_editName)));
           }),

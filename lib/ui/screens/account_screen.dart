@@ -12,11 +12,13 @@ class _AccountScreenState extends State<AccountScreen> {
   final _password = TextEditingController();
   final _code = TextEditingController();
   final _form = GlobalKey<FormState>();
+  bool _agree = false;
   bool _create = false, _recover = false, _busy = false, _sent = false;
   String? _message;
   @override void dispose() { _email.dispose(); _password.dispose(); _code.dispose(); super.dispose(); }
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    if (_create && !_recover && !widget.recoverySession && !_agree) { setState(() => _message='Please read and accept the pilot notice.'); return; }
     setState(() { _busy = true; _message = null; });
     try {
       final cloud = CloudService.instance;
@@ -59,6 +61,7 @@ class _AccountScreenState extends State<AccountScreen> {
               validator: (s) => s == null || s.length < 8 ? 'Use at least 8 characters' : null),
             const SizedBox(height: 16),
           ],
+          if (_create && !_recover) CheckboxListTile(contentPadding:EdgeInsets.zero,value:_agree,onChanged:_busy?null:(v)=>setState(()=>_agree=v??false),title:const Text('I understand the pilot privacy & safety notice'),subtitle:const Text('Fitness is private by default. Competition is optional and adult-only. Public results are delayed, not anonymous. Territory gives no rights to land. Walk only where safe and permitted. Account deletion is available in Settings.')),
           if (_message != null) Padding(padding: const EdgeInsets.only(bottom: 16),child: Text(_message!,semanticsLabel: _message)),
           FilledButton(onPressed: _busy ? null : _submit,child: Text(_busy ? 'Please wait…' : widget.recoverySession ? 'Set new password' : _recover ? (_sent ? 'Reset password' : 'Send recovery email') : _create ? 'Create account' : 'Sign in')),
           if (!widget.recoverySession) TextButton(onPressed: _busy ? null : () => setState(() { _recover = false; _create = !_create; _message = null; }),child: Text(_create ? 'Already have an account? Sign in' : 'New here? Create an account')),

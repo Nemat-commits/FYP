@@ -68,17 +68,29 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         } catch (_: Exception) { result.error("VAULT", "Could not securely save session", null) }
                     }
+                    "writeAccountExport" -> {
+                        try {
+                            val directory = File(cacheDir, "exports").apply { mkdirs() }
+                            val file = File(directory, "terrastep-private-account.json")
+                            file.writeText(call.argument<String>("json") ?: "{}")
+                            result.success(file.absolutePath)
+                        } catch (e: Exception) { result.error("EXPORT", "Could not create private export", null) }
+                    }
                     "deleteLocalHistory" -> {
                         lifecycleScope.launch {
                             svc?.finishWalk()
                             svc?.stopLocationPreview()
                             withContext(Dispatchers.IO) {
+                                File(cacheDir, "exports").deleteRecursively()
+                                File(filesDir, "gpx").deleteRecursively()
+                                getExternalFilesDir(null)?.let { File(it, "gpx").deleteRecursively() }
                                 val dao = TerrastepDatabase.getInstance(this@MainActivity).walkDao()
                                 dao.getAllSessions().forEach { s ->
                                     s.gpxFilePath?.let { File(it).delete() }
                                     dao.deleteTrackPoints(s.sessionId)
                                     dao.deleteSession(s.sessionId)
                                 }
+                                TerrastepDatabase.getInstance(this@MainActivity).clearAllTables()
                             }
                             result.success(null)
                         }
@@ -94,10 +106,12 @@ class MainActivity : FlutterActivity() {
                         result.success(svc?.getDiagnostics() ?: emptyMap<String, Any?>())
                     }
                     "startWalk" -> {
-                        try {
-                            checkNotNull(svc) { "Tracker is starting. Retry in a moment." }
-                            result.success(svc.startWalk())
-                        } catch (e: Exception) { result.error("START_WALK", e.message, null) }
+                        lifecycleScope.launch {
+                            try {
+                                checkNotNull(svc) { "Tracker is starting. Retry in a moment." }
+                                result.success(svc.startWalk(call.argument<String>("ownerId"), call.argument<Number>("weightKg")?.toDouble()))
+                            } catch (e: Exception) { result.error("START_WALK", e.message, null) }
+                        }
                     }
                     "pauseWalk" -> {
                         result.success(svc?.pauseWalk() ?: emptyMap<String, Any?>())
@@ -130,6 +144,11 @@ class MainActivity : FlutterActivity() {
                                         "totalSteps" to s.totalSteps,
                                         "totalDistanceMeters" to s.totalDistanceMeters,
                                         "gpxFilePath" to s.gpxFilePath,
+                                        "observedMovingMs" to s.observedMovingMs,
+                                        "estimatedActiveKcal" to s.estimatedActiveKcal,
+                                        "calorieModel" to s.calorieModel,
+                                        "weightKg" to s.weightKg,
+                                        "ownerId" to s.ownerId,
                                         "status" to s.status
                                     )
                                 }

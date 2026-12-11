@@ -1,25 +1,51 @@
-# Full-product implementation status
+# Full-product implementation and verification status
 
-## Scope
-Product and Technical Plan is the source specification. Explained Guide is excluded by user direction. Full territory/league scope restored; Marketplace excluded. Vercel is not required for the native Android + Supabase architecture.
+Specification: Product and Technical Plan. Explained Guide excluded by user direction. **Marketplace excluded.** Android + Supabase; Vercel/Drive are not runtime requirements. Current source version: **0.4.0+40**.
 
-## Applied 2026-11-14
-User explicitly authorized deleting all legacy application data in Terrasetp (`iaoqwxcyjkpvpqwoszih`). Applied migrations in `supabase/migrations/` through the Supabase connector:
-- Removed the legacy public schema (commerce/admin/territory relations and application functions), including its dependent auth signup trigger.
-- Removed eight scheduled jobs referencing the old application. Left the harmless keepalive job.
-- Preserved Supabase-managed schemas, installed extensions, existing auth identities and storage. This is an application-schema reset, not a claim that all storage objects or auth accounts were purged.
-- Created private profiles, self-reported activity summaries, server-only verification receipts, reports, blocks and private exclusion zones.
-- Recreated signup trigger and backfilled private profiles for existing auth identities.
-- Activity inserts create an explicitly pending receipt, never competitive awards.
-- Enabled RLS on all six tables. Applied explicit column grants on profile edits; no client mutation grants on receipts. Hardened trigger-function execution grants.
+## Implemented in source and deployed backend
+| Area | Implementation |
+|---|---|
+| Premium app shell | Start/League/Me; deep-green glass components; dark/light/system; reduced-motion and scroll-safe forms |
+| Recording | Native foreground service, notification Finish, pause/resume sensor and location control; step/GPS filtering; separate observed walking vs nonpaused active time |
+| Persistence | Explicit nondestructive Room migrations v1→v2→v3→v4; native account ownership committed with start; checkpoints; interrupted-walk recovery; terminal record drains pending writes |
+| Accounts | Email/password, confirmation/recovery Android callbacks, recovery-code/copied-link fallback, refresh, Keystore tokens; backups disabled; account export/deletion |
+| Private fitness | Local originals/GPX plus private cloud summaries; Today/Week/Month, optional goal/weight/age band, snapshot/versioned active calorie estimate, private permanent achievements |
+| Sync | Room originals are account-bound durable work items; acknowledgement markers; foreground/timer reconnect attempts; idempotent summary and receipt keys; no automatic adoption of guest/another account's old walks |
+| Referee | Server-issued start tickets, versioned rules, UTC/elapsed/step/accuracy/mock checks, same-cell endpoint geometry, exclusion circles, conservative gap/overlap handling, caps, idempotent atomic awards |
+| Territory | Genuine resolution-9 H3 review tool; operator-reviewed polygons only; single-owner PK and global transaction lock; neutral/release/takeover rules; seven-day linear decay; owned-cell names/colors |
+| League | Weekly ranked-minute board, independent 28-day season ledger and previous-season board; >=30-minute ownership/style publication; hourly decay; no public routes/live locations/exact times |
+| Safety | Adult competition opt-in independent of fitness; private zones; report/block/unblock; unsafe-area reports; service-only moderation/suspension/audit; local history deletion; diagnostics/help |
+| Backend operations | Supabase RLS and explicit column/function grants, quotas, ticket retention, immutable rules registry, safe reviewed-cell admission |
 
-## Validation performed
-Executed `supabase/tests/foundation_security.sql` assertions against the live project successfully: RLS enabled, anonymous SELECT disallowed, member receipt mutation disallowed, trigger functions not API-executable. This is a privilege/schema smoke test, not two-account adversarial integration coverage.
+## Remote changes
+Only Terrasetp (`iaoqwxcyjkpvpqwoszih`) was modified. The user explicitly authorized deleting all legacy application data. The old public schema, eight legacy scheduled jobs and obsolete unauthenticated `map-api` function were removed. Managed schemas/extensions, existing Auth identities and existing storage were deliberately preserved. This is not a claim that all prior Auth/storage data was purged.
 
-## Not implemented yet
-Premium Flutter UI, account/recovery/deletion flows, durable account-bound sync/outbox, evidence validation, reviewed H3 pilot cell dataset, atomic competitive ownership, delayed publication, seasons/leagues, export and full privacy settings. Existing native tracker/source is unchanged. No new APK built. No claims of complete-product or field validation.
+Migrations 001–009 are applied. 001 is a historical destructive bootstrap with a replay guard, **not** an upgrade procedure to rerun. Reconcile migration history before introducing CLI deployment. Email confirmation is enabled and the site/allowed callback is `io.terrastep.app://login-callback/`; refresh rotation is enabled. No private backend key is committed or shipped in Android.
 
-Ranked play must remain unavailable until a reviewed Abbottabad pilot, server evidence validation, atomic award transaction, retention enforcement and privacy-safe delayed read models exist. Client summaries must never authorize competitive awards.
+## Executed validation
+- CI **48822494018**: Dart analysis, existing Flutter tests, native GPS-policy tests and ARM64 APK build **passed** for the first integrated shell/referee change.
+- CI **48823929235**: additional account/guest/large-text/reduced-motion tests, real rendered UI previews, H3 tool tests, analysis, native GPS-policy tests and APK build **passed** for the subsequent recovery/auth/privacy change.
+- Later additions (Room v4/fitness/personalization) require the final CI run; consult `releases/build-info.json` after publication. Do not mistake the earlier successful APK for the final source.
+- `scripts/test_local_migrations.py`: executed actual additive SQLite SQL against preserved v1 fixture rows; legacy mock evidence defaults untrusted; ownership defaults null rather than adopting guest records. This is not Android instrumentation.
+- `tools/pilot-cells`: 3 Node tests passed (genuine res9 boundaries, disabled-only admission, invalid/out-of-region input rejection).
+- Live SQL `foundation_security.sql`: privilege/RLS smoke assertions passed.
+- Live SQL `rls_two_accounts.sql`: executed as the authenticated database role; cross-account reads/updates/inserts and receipt/referee mutation attempts blocked as expected.
+- Live SQL `referee_integration.sql`: accepted movement, neutral capture, replay idempotency, delayed publication, two-way blocking and account-deletion cascades passed.
+- Live SQL `scoring_limits.sql`: per-cell cap, incumbent hysteresis/takeover, expiration release and private-zone rejection passed.
+- SQL fixtures were explicitly rolled back. No synthetic walks or fake winners remain as pilot content.
 
-## Next validation gates
-Two-account RLS tests with rollback fixtures; offline/retry/idempotency tests; deterministic evidence/referee unit tests; concurrent cell challenger transaction tests; 30-minute public delay and block filtering tests; account deletion/retention tests; pinned Flutter analyze/widget/native tests; physical-device tracking and accessibility checks.
+## Remaining external acceptance gates — not represented as completed
+1. **Reviewed pilot geography:** no actual walking cells are enabled. Only a local human review can determine public access and safety. Ranked APIs/UI are implemented but intentionally have no awarded live territory until that review.
+2. **Email delivery:** custom SMTP is not configured in Supabase. Built-in email restrictions/rates may prevent general-user signup/recovery. A provider and controlled-email end-to-end checks are required before inviting users; email verification has not been disabled to mask this.
+3. **Physical phone validation:** final-APK start/pause/notification finish, device interruption, permissions, screen-off tracking, offline reconnect, email callback, large text, local upgrade, GPX/share/export and battery/distance accuracy still require the target phone. The coding environment has no physical Android sensor/device access.
+4. **Pilot operations/security:** provide an actual support/privacy contact, review infrastructure log/backup retention, run genuine simultaneous HTTP challenger/load tests, test Android Room migrations on-device, and review implicit custom-scheme auth before external/commercial release. SQL locking/PK enforce single ownership; sequential transaction tests are not a claim of a completed load study.
+
+## Deliberate limits
+- No Marketplace, payments, chat, real-time opponent tracking, team economy, iOS/web port or unimplemented future-feature tabs.
+- Personal cloud backup stores summaries, not full GPX/route files. A reinstalled/new phone can restore the private summary; exact GPX stays on its original phone/export. This privacy/storage tradeoff is stated in the UI.
+- A walk started fully offline has no server ticket: it remains valid private fitness but cannot earn territory. A ticketed walk may finish offline and upload within grace. Sensorless/uncertain movement remains fitness-only when evidence cannot pass the conservative referee.
+- Estimates use a documented 3.8-MET adult 19–59 model, snapshot weight and observed GPS walking time; they are hidden without optional inputs and never score. Old records are not silently recalculated.
+- Exact evidence is not persisted in application tables; provider/network/database logs have separate operator retention. Derived cell contributions are service-only. This is not a promise of vendor-log erasure or perfect anonymity/anti-cheat.
+- Debug evaluation signing can differ between CI and local installations. Export GPX before uninstalling. Stable production signing/store compliance are not completed commercial deliverables.
+
+See `PILOT_OPERATIONS.md` for activation, moderation, retention and the phone checklist. Historical milestone documentation remains for architecture/history, not current scope.

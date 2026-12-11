@@ -40,7 +40,7 @@ object GpxFileWriter {
 
             serializer.startTag(null, "gpx")
             serializer.attribute(null, "version", "1.1")
-            serializer.attribute(null, "creator", "Terrastep FYP 30% Milestone Build")
+            serializer.attribute(null, "creator", "Terrastep Android Walking Pilot")
             serializer.attribute(null, "xmlns", "http://www.topografix.com/GPX/1/1")
             serializer.attribute(null, "xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance")
             serializer.attribute(null, "xmlns:terrastep", "https://terrastep.fyp/schema/gpx/v1")

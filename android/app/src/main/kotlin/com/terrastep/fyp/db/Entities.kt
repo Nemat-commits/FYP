@@ -18,6 +18,11 @@ data class WalkSessionEntity(
     val totalDistanceMeters: Double,
     val visitedHexIdsJson: String, // Inert legacy column; kept to preserve existing Room v1 data.
     val gpxFilePath: String?,
+    @ColumnInfo(defaultValue = "0") val observedMovingMs: Long = 0,
+    @ColumnInfo(defaultValue = "NULL") val estimatedActiveKcal: Double? = null,
+    @ColumnInfo(defaultValue = "NULL") val calorieModel: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val weightKg: Double? = null,
+    @ColumnInfo(defaultValue = "NULL") val ownerId: String? = null,
     val status: String // RECORDING, PAUSED, COMPLETED
 )
 
