@@ -154,7 +154,7 @@ class WalkRecorderService : Service() {
         activePolylines.add(mutableListOf())
 
         val fmt = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
-        sessionTitle = "Abbottabad Walk (${fmt.format(Date(startTimeUtcMs))})"
+        sessionTitle = "Walk (${fmt.format(Date(startTimeUtcMs))})"
         status = "RECORDING"
 
         promoteToForeground()
@@ -303,6 +303,7 @@ class WalkRecorderService : Service() {
             return
         }
         val sessionId = currentSessionId ?: return
+        if (loc.elapsedRealtimeNanos / 1_000_000 < startElapsedRealtimeMs) return
 
         // Accuracy filter: ignore fixes worse than 25m
         if (!loc.hasAccuracy() || loc.accuracy > 25.0f) {
@@ -363,11 +364,13 @@ class WalkRecorderService : Service() {
             sequenceNumber = sequenceNumber,
             latitude = loc.latitude,
             longitude = loc.longitude,
-            altitudeMeters = if (loc.hasAltitude()) loc.altitude else 1255.0,
-            horizontalAccuracyMeters = if (loc.hasAccuracy()) loc.accuracy else 5.0f,
-            speedMetersPerSec = if (loc.hasSpeed()) loc.speed else 1.2f,
-            timestampUtcMs = System.currentTimeMillis(),
-            elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+            hasAltitude = loc.hasAltitude(),
+            hasSpeed = loc.hasSpeed(),
+            altitudeMeters = if (loc.hasAltitude()) loc.altitude else 0.0,
+            horizontalAccuracyMeters = loc.accuracy,
+            speedMetersPerSec = if (loc.hasSpeed()) loc.speed else 0.0f,
+            timestampUtcMs = loc.time,
+            elapsedRealtimeMs = loc.elapsedRealtimeNanos / 1_000_000,
             cumulativeSessionSteps = stepManager.getCurrentSessionSteps(),
             isMock = loc.isFromMockProvider,
             hexCellId = ""

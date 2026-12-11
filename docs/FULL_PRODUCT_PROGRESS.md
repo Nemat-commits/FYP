@@ -7,7 +7,7 @@ Specification: Product and Technical Plan. Explained Guide excluded by user dire
 |---|---|
 | Premium app shell | Start/League/Me; deep-green glass components; dark/light/system; reduced-motion and scroll-safe forms |
 | Recording | Native foreground service, notification Finish, pause/resume sensor and location control; step/GPS filtering; separate observed walking vs nonpaused active time |
-| Persistence | Explicit nondestructive Room migrations v1→v2→v3→v4; native account ownership committed with start; internal-private atomic GPX writes; legacy GPX relocation; checkpoints; interrupted-walk recovery; terminal record drains pending writes |
+| Persistence | Explicit nondestructive Room migrations v1→v2→v3→v4→v5; native account ownership committed with start; internal-private atomic GPX writes; legacy GPX relocation; checkpoints; interrupted-walk recovery; terminal record drains pending writes |
 | Accounts | Email/password, confirmation/recovery Android callbacks, recovery-code/copied-link fallback, refresh, Keystore tokens; backups disabled; account export/deletion |
 | Private fitness | Local originals/GPX plus private cloud summaries; Today/Week/Month, optional goal/weight/age band, snapshot/versioned active calorie estimate, private permanent achievements |
 | Sync | Room originals are account-bound durable work items; acknowledgement markers; foreground/timer reconnect attempts; idempotent summary and receipt keys; no automatic adoption of guest/another account's old walks |
@@ -20,12 +20,12 @@ Specification: Product and Technical Plan. Explained Guide excluded by user dire
 ## Remote changes
 Only Terrasetp (`iaoqwxcyjkpvpqwoszih`) was modified. The user explicitly authorized deleting all legacy application data. The old public schema, eight legacy scheduled jobs and obsolete unauthenticated `map-api` function were removed. Managed schemas/extensions, existing Auth identities and existing storage were deliberately preserved. This is not a claim that all prior Auth/storage data was purged.
 
-Migrations 001–011 are applied. 001 is a historical destructive bootstrap with a replay guard, **not** an upgrade procedure to rerun. Reconcile migration history before introducing CLI deployment. Email confirmation is enabled and the site/allowed callback is `io.terrastep.app://login-callback/`; refresh rotation is enabled. No private backend key is committed or shipped in Android.
+Migrations 001–012 are applied. 001 is a historical destructive bootstrap with a replay guard, **not** an upgrade procedure to rerun. Reconcile migration history before introducing CLI deployment. Email confirmation is enabled and the site/allowed callback is `io.terrastep.app://login-callback/`; refresh rotation is enabled. No private backend key is committed or shipped in Android.
 
 ## Executed validation
 - CI **48822494018**: Dart analysis, existing Flutter tests, native GPS-policy tests and ARM64 APK build **passed** for the first integrated shell/referee change.
 - CI **48823929235**: additional account/guest/large-text/reduced-motion tests, real rendered UI previews, H3 tool tests, analysis, native GPS-policy tests and APK build **passed** for the subsequent recovery/auth/privacy change.
-- CI **48826193071**: Room v4, private fitness/personalization, product tests, analysis, native tests and ARM64 build **passed**. Final internal-GPX/atomic-write/privacy changes and readable-font captures require the last validation run; consult `releases/build-info.json` after publication.
+- CI **48826193071**: Room v4, private fitness/personalization, product tests, analysis, native tests and ARM64 build **passed**. CI **48827514820** also passed internal-private/atomic GPX changes and readable-font captures. A subsequent fidelity audit removed legacy guessed altitude/speed fallbacks, added explicit sensor availability in Room v5, and made pending receipt progress visible before connectivity. The final build metadata identifies the validated source for those last changes.
 - Live `final_regressions.sql` and `final_security.sql` passed after correcting repeating-decimal accumulation to fixed-point micro-points: per-user daily cap, season boundaries, malformed-separator replay, delayed territory styles, non-owner naming protection, permanent claim badge and all-table/function privilege checks. All 15 application tables have RLS; no anonymous table reads or RPC execution. No reviewed cells are enabled.
 - `scripts/test_local_migrations.py`: executed actual additive SQLite SQL against preserved v1 fixture rows; legacy mock evidence defaults untrusted; ownership defaults null rather than adopting guest records. This is not Android instrumentation.
 - `tools/pilot-cells`: 3 Node tests passed (genuine res9 boundaries, disabled-only admission, invalid/out-of-region input rejection).
@@ -50,3 +50,5 @@ Migrations 001–011 are applied. 001 is a historical destructive bootstrap with
 - Debug evaluation signing can differ between CI and local installations. Export GPX before uninstalling. Stable production signing/store compliance are not completed commercial deliverables.
 
 See `PILOT_OPERATIONS.md` for activation, moderation, retention and the phone checklist. Historical milestone documentation remains for architecture/history, not current scope.
+
+The final data-fidelity pass stores real fix timestamps/monotonic elapsed time, omits unavailable altitude/speed from GPX, treats legacy availability as unknown, and labels new walks generically rather than assigning an unobserved city. No invented elevation/speed is exported for new records. Legacy already-exported copies are not rewritten outside the app.

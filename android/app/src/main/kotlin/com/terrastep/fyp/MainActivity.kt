@@ -180,7 +180,7 @@ class MainActivity : FlutterActivity() {
                                         mapOf(
                                             "lat" to pt.latitude,
                                             "lon" to pt.longitude,
-                                            "ele" to pt.altitudeMeters,
+                                            "ele" to if (pt.hasAltitude) pt.altitudeMeters else null,
                                             "steps" to pt.cumulativeSessionSteps,
                                             "segmentIndex" to pt.segmentIndex,
                                             "timestampUtcMs" to pt.timestampUtcMs,

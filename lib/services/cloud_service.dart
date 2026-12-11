@@ -213,10 +213,16 @@ class CloudService extends ChangeNotifier {
         if (s['status'] != 'COMPLETED' || (s['ownerId'] ?? prefs.getString('walk_owner_$id')) != uid) continue;
         if (prefs.getBool('synced_${uid}_$id') == true) continue;
         final summary = activityPayload(s, uid);
+        receipts.putIfAbsent(id, () => {'status':'pending','reason':'Saved on this phone. Waiting for backup or a verification receipt; competitive results are unconfirmed here.'});
+        notifyListeners();
         await _http('POST', '/rest/v1/activities?on_conflict=user_id,client_id', body: summary,
             headers: {'Prefer': 'resolution=ignore-duplicates'});
+        receipts[id] = {'status':'pending','reason':'Private summary saved. Waiting for server verification; no territory is awarded while pending.'};
+        notifyListeners();
         final detail = await NativeTrackerBridge.getSessionDetail(id);
-        await rpc('verify_walk', {'p_client_id': id, 'p_points': detail['points'] ?? []});
+        final receipt = await rpc('verify_walk', {'p_client_id': id, 'p_points': detail['points'] ?? []});
+        receipts[id] = Map<String,dynamic>.from(receipt as Map);
+        notifyListeners();
         await prefs.setBool('synced_${uid}_$id', true);
       }
       final rows = await _http('GET', '/rest/v1/verification_receipts?select=*&order=decided_at.desc&limit=500') as List;

@@ -84,10 +84,10 @@ object GpxFileWriter {
             // Waypoints for START and FINISH
             if (points.isNotEmpty()) {
                 val first = points.first()
-                writeWaypoint(serializer, first.latitude, first.longitude, first.altitudeMeters, first.timestampUtcMs, "START")
+                writeWaypoint(serializer, first.latitude, first.longitude, first.altitudeMeters.takeIf { first.hasAltitude }, first.timestampUtcMs, "START")
                 if (points.size > 1) {
                     val last = points.last()
-                    writeWaypoint(serializer, last.latitude, last.longitude, last.altitudeMeters, last.timestampUtcMs, "FINISH")
+                    writeWaypoint(serializer, last.latitude, last.longitude, last.altitudeMeters.takeIf { last.hasAltitude }, last.timestampUtcMs, "FINISH")
                 }
             }
 
@@ -105,9 +105,11 @@ object GpxFileWriter {
                     serializer.attribute(null, "lat", String.format(Locale.US, "%.7f", pt.latitude))
                     serializer.attribute(null, "lon", String.format(Locale.US, "%.7f", pt.longitude))
 
-                    serializer.startTag(null, "ele")
-                    serializer.text(String.format(Locale.US, "%.1f", pt.altitudeMeters))
-                    serializer.endTag(null, "ele")
+                    if (pt.hasAltitude) {
+                        serializer.startTag(null, "ele")
+                        serializer.text(String.format(Locale.US, "%.1f", pt.altitudeMeters))
+                        serializer.endTag(null, "ele")
+                    }
 
                     serializer.startTag(null, "time")
                     serializer.text(isoFormat.format(Date(pt.timestampUtcMs)))
@@ -121,9 +123,11 @@ object GpxFileWriter {
                     serializer.text(pt.cumulativeSessionSteps.toString())
                     serializer.endTag(null, "terrastep:steps")
 
-                    serializer.startTag(null, "terrastep:speed_mps")
-                    serializer.text(String.format(Locale.US, "%.2f", pt.speedMetersPerSec))
-                    serializer.endTag(null, "terrastep:speed_mps")
+                    if (pt.hasSpeed) {
+                        serializer.startTag(null, "terrastep:speed_mps")
+                        serializer.text(String.format(Locale.US, "%.2f", pt.speedMetersPerSec))
+                        serializer.endTag(null, "terrastep:speed_mps")
+                    }
 
                     serializer.endTag(null, "extensions")
 
@@ -148,16 +152,18 @@ object GpxFileWriter {
         serializer: org.xmlpull.v1.XmlSerializer,
         lat: Double,
         lon: Double,
-        ele: Double,
+        ele: Double?,
         timeMs: Long,
         label: String
     ) {
         serializer.startTag(null, "wpt")
         serializer.attribute(null, "lat", String.format(Locale.US, "%.7f", lat))
         serializer.attribute(null, "lon", String.format(Locale.US, "%.7f", lon))
-        serializer.startTag(null, "ele")
-        serializer.text(String.format(Locale.US, "%.1f", ele))
-        serializer.endTag(null, "ele")
+        if (ele != null) {
+            serializer.startTag(null, "ele")
+            serializer.text(String.format(Locale.US, "%.1f", ele))
+            serializer.endTag(null, "ele")
+        }
         serializer.startTag(null, "time")
         serializer.text(isoFormat.format(Date(timeMs)))
         serializer.endTag(null, "time")

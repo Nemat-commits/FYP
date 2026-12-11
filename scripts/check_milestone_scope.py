@@ -17,10 +17,12 @@ for filename, forbidden in checks.items():
     text = (root / filename).read_text()
     for token in forbidden:
         assert token not in text, f'{filename}: out-of-scope token {token!r}'
+assert 'else 1255.0' not in (source / 'service/WalkRecorderService.kt').read_text()
+assert 'else 1.2f' not in (source / 'service/WalkRecorderService.kt').read_text()
 assert not (source / 'geo/HexGridEngine.kt').exists(), 'Client hex claims must not be compiled'
 # Legacy schema columns must remain, with unchanged names/types, to avoid data loss.
 entities = (source / 'db/Entities.kt').read_text()
 assert 'val visitedHexIdsJson: String' in entities
 assert 'val hexCellId: String' in entities
-assert 'version = 4' in (source / 'db/TerrastepDatabase.kt').read_text()
-print('Scope checks passed: no simulated walks or profile route renderer; native Room v4 migrations preserves v1 data. Server alone awards territory.')
+assert 'version = 5' in (source / 'db/TerrastepDatabase.kt').read_text()
+print('Scope checks passed: no simulated walks or profile route renderer; native Room v5 migrations preserve v1 data. Server alone awards territory.')

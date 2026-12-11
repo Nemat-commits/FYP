@@ -16,8 +16,13 @@ void main() {
     // Flutter tests use Ahem by default. Load the pinned SDK's real fonts so
     // previews show actual UI text/icons rather than misleading glyph boxes.
     await tester.runAsync(() async {
-      final root = Platform.environment['FLUTTER_ROOT'];
-      if (root == null) throw StateError('FLUTTER_ROOT is required for readable UI captures');
+      var root = Platform.environment['FLUTTER_ROOT'];
+      var ancestor = File(Platform.resolvedExecutable).parent;
+      while (root == null && ancestor.path != ancestor.parent.path) {
+        if (File('${ancestor.path}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf').existsSync()) root = ancestor.path;
+        ancestor = ancestor.parent;
+      }
+      if (root == null) throw StateError('Cannot locate the pinned Flutter SDK fonts; set FLUTTER_ROOT.');
       final fonts = '$root/bin/cache/artifacts/material_fonts';
       final text = FontLoader('Roboto');
       for (final name in ['Roboto-Regular.ttf','Roboto-Bold.ttf']) {

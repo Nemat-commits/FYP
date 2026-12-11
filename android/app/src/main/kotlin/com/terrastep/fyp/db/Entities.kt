@@ -37,6 +37,8 @@ data class TrackPointEntity(
     val sequenceNumber: Int,
     val latitude: Double,
     val longitude: Double,
+    @ColumnInfo(defaultValue = "0") val hasAltitude: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val hasSpeed: Boolean = false,
     val altitudeMeters: Double,
     val horizontalAccuracyMeters: Float,
     val speedMetersPerSec: Float,

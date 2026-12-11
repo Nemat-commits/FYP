@@ -15,7 +15,7 @@ begin
  into points from generate_series(0,18) i;
  perform set_config('request.jwt.claim.sub',u::text,true);
  receipt:=public.verify_walk(sid,points);
- if receipt->>'status'<>'verified' then raise exception 'Expected verified, got %',receipt; end if;
+ if receipt->>'status'<>'verified' or (receipt->>'awarded_cells')::integer<>1 then raise exception 'Expected verified, got %',receipt; end if;
  if not exists(select 1 from public.cell_owners where owner_id=u and cell_id='89fffffffffffff') then raise exception 'Neutral capture failed'; end if;
  select count(*) into count_before from public.contributions where user_id=u;
  perform public.verify_walk(sid,points);
@@ -25,6 +25,8 @@ begin
  update public.ownership_versions set created_at=now()-interval '31 minutes' where owner_id=u;
  board:=public.get_league();
  if not exists(select 1 from jsonb_array_elements(board->'entries') x where x->>'id'=u::text) then raise exception 'Delayed result missing'; end if;
+ perform public.customize_territory('89fffffffffffff','Private export check','river');
+ if jsonb_array_length(public.export_my_ranked_data()->'territory_styles')<>1 then raise exception 'Private style export missing'; end if;
  perform set_config('request.jwt.claim.sub',v::text,true);
  insert into public.player_blocks(user_id,blocked_id) values(v,u);
  board:=public.get_league();
@@ -32,6 +34,6 @@ begin
  perform set_config('request.jwt.claim.sub',u::text,true);
  perform public.delete_my_account();
  if exists(select 1 from auth.users where id=u) or exists(select 1 from public.activities where user_id=u)
-  or exists(select 1 from public.contributions where user_id=u) then raise exception 'Deletion did not cascade'; end if;
+  or exists(select 1 from public.contributions where user_id=u) or exists(select 1 from public.territory_styles where owner_id=u) or exists(select 1 from public.achievements where user_id=u) then raise exception 'Deletion did not cascade'; end if;
 end $$;
 rollback;
