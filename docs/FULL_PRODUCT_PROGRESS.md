@@ -65,3 +65,11 @@ Public read-model cutoffs are floored to an hourly bucket after the 30-minute de
 - The follow-up handoff commit changes backend SQL/tests/documentation only; it does not alter the validated Android application source. No merge into main or public production release was performed.
 
 The implementation/build is delivered for evaluation. Full operational acceptance remains blocked by the human safety review, SMTP/email checks and real-phone checklist above; these have not been claimed as complete.
+
+## Account and visual refinement follow-up
+- Per user direction, physical walk/inbox/local-review acceptance is deferred until testers/reviewers are available. Earlier walks on the 30% APK are historical user evidence, not validation of this build.
+- Validated replacement APK source: `f6c7a590df44bbd7257074f1b316c1da89198e1b`; CI run [48834028977](https://github.com/Nemat-commits/FYP/actions/runs/48834028977) **SUCCESS**, including Dart analysis, Flutter tests (Google choice, foreign callback rejection, expired PKCE rejection), native GPS policy and ARM64 packaging. Retrieved bot publication and verified SHA256 against `releases/SHA256SUMS`.
+- Neutral charcoal/soft green surfaces, smaller corner radii, no motivational hero on Me, direct account/league/settings copy, and explicit Ready/Recording/Paused map status. Me/account Flutter-rendered screenshots visually inspected after the build; physical-device visual acceptance remains deferred.
+- Email sign-in/signup/recovery remain available; Google browser S256 PKCE sign-in and explicit existing-account linking are implemented. Verifiers use an isolated Keystore-encrypted vault, ten-minute expiry and linking owner checks; pending authorization is cleared on sign-out.
+- Live provider audit: Google disabled, no OAuth client ID configured; manual linking disabled; SMTP absent. Owner dashboard setup is documented in `PILOT_OPERATIONS.md`. The connector cannot configure Google or SMTP, and credentials were not fabricated or requested in chat. Google end-to-end success and inbox delivery are NOT claimed.
+- No unreviewed area was enabled. Ranked activation still requires real local safety review, as distinct from completing the software implementation.
