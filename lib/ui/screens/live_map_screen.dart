@@ -308,7 +308,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
           const SizedBox(height: 4),Text(status == 'IDLE' ? 'Ready to walk' : status == 'PAUSED' ? 'Walk paused' : 'Recording walk',style: Theme.of(context).textTheme.titleMedium),
         ])),
         IconButton(tooltip: 'Settings',icon: const Icon(Icons.tune),onPressed: () => Navigator.push(context,MaterialPageRoute<void>(builder: (_) => const SettingsScreen()))),
-      ]))),
+      ])),
       const SizedBox(height:12),
       GlassPanel(padding: const EdgeInsets.all(4),child: Column(children: [
         IconButton(tooltip: 'Locate me',icon: const Icon(Icons.my_location),onPressed: () { setState(() => _followUser = true); _cameraFix = null; _enableLocation(); }),
