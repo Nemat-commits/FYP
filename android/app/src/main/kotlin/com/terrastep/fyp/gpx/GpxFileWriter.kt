@@ -1,15 +1,9 @@
 package com.terrastep.fyp.gpx
 
-import android.content.ContentValues
 import android.content.Context
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import android.util.Xml
 import com.terrastep.fyp.db.TrackPointEntity
 import com.terrastep.fyp.db.WalkSessionEntity
 import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -23,20 +17,32 @@ object GpxFileWriter {
     fun writeSessionGpx(
         context: Context,
         session: WalkSessionEntity,
-        points: List<TrackPointEntity>
+        points: List<TrackPointEntity>,
+        privacyCopy: Boolean = false
     ): File {
-        val gpxDir = File(context.filesDir, "gpx")
+        val gpxDir = if (privacyCopy) File(context.cacheDir, "exports") else File(context.filesDir, "gpx/${session.ownerId ?: "guest"}")
         if (!gpxDir.exists()) gpxDir.mkdirs()
 
         val shortId = session.sessionId.take(8)
         val ts = fileTimestampFormat.format(Date(session.startTimeUtcMs))
-        val outFile = File(gpxDir, "terrastep_${ts}_${shortId}.gpx")
+        val outFile = File(gpxDir, if (privacyCopy) "terrastep_trimmed_${shortId}.gpx" else "terrastep_${ts}_${shortId}.gpx")
 
         val atomic = android.util.AtomicFile(outFile)
         val fos = atomic.startWrite()
         try {
-            val serializer = Xml.newSerializer()
-            serializer.setOutput(fos, "UTF-8")
+            writeDocument(fos, session, points, privacyCopy)
+            atomic.finishWrite(fos)
+        } catch (e: Exception) {
+            atomic.failWrite(fos)
+            throw e
+        }
+        return outFile
+    }
+
+    @Synchronized
+    internal fun writeDocument(output: java.io.OutputStream, session: WalkSessionEntity, points: List<TrackPointEntity>, privacyCopy: Boolean = false) {
+            val serializer = org.xmlpull.v1.XmlPullParserFactory.newInstance().newSerializer()
+            serializer.setOutput(output, "UTF-8")
             serializer.startDocument("UTF-8", true)
             serializer.setFeature("http://xmlpull.org/v1/doc/features.html#indent-output", true)
 
@@ -55,7 +61,7 @@ object GpxFileWriter {
             // <metadata>
             serializer.startTag(null, "metadata")
             serializer.startTag(null, "name")
-            serializer.text(session.title)
+            serializer.text(if (privacyCopy) "Shared walk" else session.title)
             serializer.endTag(null, "name")
 
             serializer.startTag(null, "desc")
@@ -63,9 +69,11 @@ object GpxFileWriter {
             serializer.text("Steps: ${session.totalSteps} | Distance: ${distKm} km | Points: ${points.size}")
             serializer.endTag(null, "desc")
 
-            serializer.startTag(null, "time")
-            serializer.text(isoFormat.format(Date(session.startTimeUtcMs)))
-            serializer.endTag(null, "time")
+            if (!privacyCopy) {
+                serializer.startTag(null, "time")
+                serializer.text(isoFormat.format(Date(session.startTimeUtcMs)))
+                serializer.endTag(null, "time")
+            }
 
             if (points.isNotEmpty()) {
                 val minLat = points.minOf { it.latitude }
@@ -81,8 +89,8 @@ object GpxFileWriter {
             }
             serializer.endTag(null, "metadata")
 
-            // Waypoints for START and FINISH
-            if (points.isNotEmpty()) {
+            // Originals only: endpoint waypoints can expose a home/work address.
+            if (!privacyCopy && points.isNotEmpty()) {
                 val first = points.first()
                 writeWaypoint(serializer, first.latitude, first.longitude, first.altitudeMeters.takeIf { first.hasAltitude }, first.timestampUtcMs, "START")
                 if (points.size > 1) {
@@ -94,9 +102,12 @@ object GpxFileWriter {
             // <trk>
             serializer.startTag(null, "trk")
             serializer.startTag(null, "name")
-            serializer.text(session.title)
+            serializer.text(if (privacyCopy) "Shared walk" else session.title)
             serializer.endTag(null, "name")
 
+            serializer.startTag(null, "type")
+            serializer.text("walking")
+            serializer.endTag(null, "type")
             val groupedBySegment = points.groupBy { it.segmentIndex }.toSortedMap()
             for ((_, segPoints) in groupedBySegment) {
                 serializer.startTag(null, "trkseg")
@@ -111,6 +122,7 @@ object GpxFileWriter {
                         serializer.endTag(null, "ele")
                     }
 
+                    if (!privacyCopy) {
                     serializer.startTag(null, "time")
                     serializer.text(isoFormat.format(Date(pt.timestampUtcMs)))
                     serializer.endTag(null, "time")
@@ -130,6 +142,7 @@ object GpxFileWriter {
                     }
 
                     serializer.endTag(null, "extensions")
+                    }
 
                     serializer.endTag(null, "trkpt")
                 }
@@ -140,12 +153,6 @@ object GpxFileWriter {
             serializer.endTag(null, "gpx")
             serializer.endDocument()
             serializer.flush()
-            atomic.finishWrite(fos)
-        } catch (e: Exception) {
-            atomic.failWrite(fos)
-            throw e
-        }
-        return outFile
     }
 
     private fun writeWaypoint(
@@ -173,27 +180,4 @@ object GpxFileWriter {
         serializer.endTag(null, "wpt")
     }
 
-    fun copyToPublicDownloads(context: Context, sourceFile: File): String {
-        val fileName = sourceFile.name
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, "application/gpx+xml")
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Terrastep")
-            }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("Failed to create MediaStore Downloads entry")
-            resolver.openOutputStream(uri)?.use { out ->
-                sourceFile.inputStream().use { input -> input.copyTo(out) }
-            }
-            return "Downloads/Terrastep/$fileName"
-        } else {
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Terrastep")
-            if (!dir.exists()) dir.mkdirs()
-            val dest = File(dir, fileName)
-            sourceFile.copyTo(dest, overwrite = true)
-            return dest.absolutePath
-        }
-    }
 }

@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show FontFeature;
+import 'gpx_history_screen.dart';
+import 'settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
@@ -34,6 +37,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     'polylines': [],
   };
 
+  bool _resumed = true;
+  String? _renderedRoute, _cameraFix;
   bool _followUser = true;
   bool _is3DPitch = false;
   String _currentStyle = MapboxStyles.OUTDOORS;
@@ -45,8 +50,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     WidgetsBinding.instance.addObserver(this);
     _sub = NativeTrackerBridge.telemetryStream.listen((data) {
       if (!mounted) return;
-      setState(() => _telemetry = data);
-      _updateMapLayersAndCamera(data);
+      setState(() => _telemetry = {..._telemetry, ...data});
+      _updateMapLayersAndCamera(_telemetry);
     });
   }
 
@@ -69,11 +74,13 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
   void didUpdateWidget(covariant LiveMapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.active) NativeTrackerBridge.stopLocationPreview();
-    if (widget.active && !oldWidget.active) _loadTerritory();
+    if (widget.active && !oldWidget.active) { _loadTerritory(); _updateMapLayersAndCamera(_telemetry); }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _resumed = state == AppLifecycleState.resumed;
+    if (_resumed) _updateMapLayersAndCamera(_telemetry);
     if (state == AppLifecycleState.resumed && widget.active && _telemetry['status'] == 'RECORDING') _enableLocation();
     if (state == AppLifecycleState.paused) NativeTrackerBridge.stopLocationPreview();
   }
@@ -128,6 +135,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     final map = _mapboxMap;
     if (map == null) return;
     _layersInitialized = false;
+    _renderedRoute = null; _cameraFix = null;
 
     try {
       await map.style.addSource(
@@ -175,8 +183,10 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
 
   Future<void> _updateMapLayersAndCamera(Map<String, dynamic> data) async {
     final map = _mapboxMap;
-    if (map == null || !_layersInitialized) return;
+    if (!mounted || !_resumed || !widget.active || map == null || !_layersInitialized) return;
 
+    final routeVersion = data['routeVersion']?.toString() ?? jsonEncode(data['polylines']);
+    if (_renderedRoute != routeVersion) {
     final rawPolylines = (data['polylines'] as List?) ?? [];
     final multiLineCoords = rawPolylines
         .map((seg) => (seg as List)
@@ -203,7 +213,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     try {
       await map.style.setStyleSourceProperty('walk-route-source', 'data', jsonEncode(routeGeoJson));
 
+      _renderedRoute = routeVersion;
     } catch (_) {}
+    }
 
     if (data['hasLocationFix'] == true) {
       await map.style.setStyleSourceProperty('current-position', 'data', jsonEncode({
@@ -217,7 +229,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
         'type': 'FeatureCollection', 'features': [],
       }));
     }
-    if (_followUser && data['hasLocationFix'] == true) {
+    final fix = '${data['latitude']}:${data['longitude']}:$_is3DPitch';
+    if (_followUser && data['hasLocationFix'] == true && _cameraFix != fix) {
+      _cameraFix = fix;
       final lat = (data['latitude'] as num?)?.toDouble() ?? AppConfig.abbottabadLat;
       final lon = (data['longitude'] as num?)?.toDouble() ?? AppConfig.abbottabadLon;
       await map.flyTo(
@@ -252,11 +266,23 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
 
   Future<void> _finish() async {
     if (_busy) return;
+    final confirm = await showDialog<bool>(context: context,builder: (ctx) => AlertDialog(
+      title: const Text('Finish this walk?'),content: const Text('Your walk will be saved and recording will stop. To take a break, use Pause instead.'),actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Keep walking')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Finish & save')),
+      ]));
+    if (confirm != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await NativeTrackerBridge.finishWalk();
+      final summary = await NativeTrackerBridge.finishWalk();
       unawaited(CloudService.instance.sync());
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Walk saved on this phone. See Me → Activity history for sync and verification.')));
+      if (mounted) await showModalBottomSheet<void>(context: context, builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(24),child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+        Text('Walk saved',style: Theme.of(ctx).textTheme.headlineMedium),
+        const SizedBox(height:12),
+        Text('${((summary['distanceMeters'] as num? ?? _telemetry['distanceMeters'] as num? ?? 0)/1000).toStringAsFixed(2)} km · ${summary['steps'] ?? _telemetry['steps'] ?? 0} steps'),
+        const SizedBox(height:8),const Text('Your original is on this phone. Ranked results are pending until the server returns a decision.'),
+        const SizedBox(height:16),FilledButton(onPressed: () { Navigator.pop(ctx); Navigator.push(context,MaterialPageRoute<void>(builder: (_) => const GpxHistoryScreen())); },child: const Text('View activity & GPX options')),
+      ]))));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not finish: $e. Your local checkpoints are retained.')));
     } finally { if (mounted) setState(() => _busy = false); }
@@ -273,19 +299,23 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     return Scaffold(body: LayoutBuilder(builder: (context, box) => Stack(children: [
       MapWidget(key: const ValueKey('terrastep_mapbox_map'),styleUri: _currentStyle,
         cameraOptions: CameraOptions(center: Point(coordinates: Position(AppConfig.abbottabadLon,AppConfig.abbottabadLat)),zoom: 15.5),
-        onMapCreated: _onMapCreated,onStyleLoadedListener: _onStyleLoaded),
-      SafeArea(child: Padding(padding: const EdgeInsets.all(16),child: GlassPanel(padding: const EdgeInsets.all(16),child: Row(children: [
+        onMapCreated: _onMapCreated,onStyleLoadedListener: _onStyleLoaded,
+        onScrollListener: (_) { if (mounted && _followUser) setState(() => _followUser = false); }),
+      SafeArea(child: Padding(padding: const EdgeInsets.all(16),child: Column(crossAxisAlignment: CrossAxisAlignment.end,children: [GlassPanel(padding: const EdgeInsets.all(16),child: Row(children: [
         Icon(Icons.terrain_outlined,color: scheme.primary),const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,mainAxisSize: MainAxisSize.min,children: [
           Text('TERRASTEP',style: TextStyle(letterSpacing: 3,fontSize: 11,fontWeight: FontWeight.bold,color: scheme.primary)),
           const SizedBox(height: 4),Text(status == 'IDLE' ? 'Ready to walk' : status == 'PAUSED' ? 'Walk paused' : 'Recording walk',style: Theme.of(context).textTheme.titleMedium),
         ])),
-      ])))),
-      Positioned(right: 16,top: 130,child: GlassPanel(padding: const EdgeInsets.all(4),child: Column(children: [
-        IconButton(tooltip: 'Locate me',icon: const Icon(Icons.my_location),onPressed: () { _followUser = true; _enableLocation(); }),
+        IconButton(tooltip: 'Settings',icon: const Icon(Icons.tune),onPressed: () => Navigator.push(context,MaterialPageRoute<void>(builder: (_) => const SettingsScreen()))),
+      ]))),
+      const SizedBox(height:12),
+      GlassPanel(padding: const EdgeInsets.all(4),child: Column(children: [
+        IconButton(tooltip: 'Locate me',icon: const Icon(Icons.my_location),onPressed: () { setState(() => _followUser = true); _cameraFix = null; _enableLocation(); }),
         IconButton(tooltip: 'Tilt map',icon: const Icon(Icons.view_in_ar_outlined),onPressed: () { setState(() => _is3DPitch = !_is3DPitch); _updateMapLayersAndCamera(_telemetry); }),
         IconButton(tooltip: 'Map style',icon: const Icon(Icons.layers_outlined),onPressed: _cycleStyle),
         IconButton(tooltip: 'Refresh delayed territory',icon: const Icon(Icons.hexagon_outlined),onPressed: _loadTerritory),
+      ])),
       ]))),
       Align(alignment: Alignment.bottomCenter,child: Padding(padding: const EdgeInsets.all(16),child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: box.maxHeight * .53),child: GlassPanel(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children: [
@@ -318,7 +348,7 @@ class _MetricTile extends StatelessWidget {
   final IconData icon;
   const _MetricTile({required this.label,required this.value,required this.icon});
   @override Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start,mainAxisSize: MainAxisSize.min,children: [
-    Text(label,style: TextStyle(fontSize: 10,letterSpacing: 1.5,color: Theme.of(context).colorScheme.onSurfaceVariant)),
-    const SizedBox(height: 4),Text(value,style: Theme.of(context).textTheme.titleLarge),
+    Text(label,style: TextStyle(fontSize: 12,letterSpacing: .6,color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    const SizedBox(height: 4),Text(value,style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
   ]);
 }

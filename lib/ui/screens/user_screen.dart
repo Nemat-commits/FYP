@@ -16,6 +16,7 @@ class UserScreen extends StatefulWidget {
 }
 
 class _UserScreenState extends State<UserScreen> {
+  String? _owner;
   String _name = 'Walker';
   double _distance = 0;
   List<Map<String,dynamic>> _sessions = [];
@@ -26,8 +27,17 @@ class _UserScreenState extends State<UserScreen> {
   @override
   void initState() {
     super.initState();
+    _owner = CloudService.instance.userId;
+    CloudService.instance.addListener(_accountChanged);
     _load();
   }
+  void _accountChanged() {
+    if (_owner == CloudService.instance.userId) return;
+    _owner = CloudService.instance.userId;
+    setState(() { _sessions = []; _distance = 0; _loading = true; });
+    _load();
+  }
+  @override void dispose() { CloudService.instance.removeListener(_accountChanged); super.dispose(); }
 
   @override
   void didUpdateWidget(covariant UserScreen oldWidget) {
@@ -37,6 +47,7 @@ class _UserScreenState extends State<UserScreen> {
 
   Future<void> _load() async {
     try {
+      final owner = CloudService.instance.userId;
       final prefs = await SharedPreferences.getInstance();
       final sessions = await NativeTrackerBridge.getSavedSessions();
       double distance = 0;
@@ -46,7 +57,7 @@ class _UserScreenState extends State<UserScreen> {
         if (session['status'] != 'COMPLETED') continue;
         distance += (session['totalDistanceMeters'] as num?)?.toDouble() ?? 0;
       }
-      if (!mounted) return;
+      if (!mounted || owner != CloudService.instance.userId) return;
       setState(() {
         _name = prefs.getString('user_name') ?? 'Walker';
         _distance = distance;
@@ -98,7 +109,7 @@ class _UserScreenState extends State<UserScreen> {
       return time is num && !DateTime.fromMillisecondsSinceEpoch(time.toInt()).isBefore(from);
     }).toList();
     final steps = selected.fold<int>(0,(n,s) => n+((s['totalSteps'] as num?)?.toInt()??0));
-    final minutes = selected.fold<int>(0,(n,s) => n+((s['movingDurationMs'] as num?)?.toInt()??0))~/60000;
+    final minutes = selected.fold<int>(0,(n,s) => n+((s['observedMovingMs'] as num?)?.toInt()??0))~/60000;
     final goal = (CloudService.instance.profile?['daily_goal'] as num?)?.toInt();
     return GlassPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
       Text('Activity',style: Theme.of(context).textTheme.titleLarge),const SizedBox(height: 12),

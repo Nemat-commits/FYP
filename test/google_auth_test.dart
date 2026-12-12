@@ -38,6 +38,33 @@ void main() {
     await CloudService.instance.handleAuthLink('io.terrastep.app://login-callback/?code=expired');
     expect(calls, ['readGoogleAuth', 'clearGoogleAuth']);
     expect(CloudService.instance.signedIn, isFalse);
-    expect(CloudService.instance.syncError, contains('expired'));
+    expect(CloudService.instance.authError, contains('expired'));
   });
+  test('legacy implicit tokens cannot switch accounts', () async {
+    await CloudService.instance.handleAuthLink('io.terrastep.app://login-callback/#access_token=attacker&refresh_token=attacker');
+    expect(calls, isEmpty);
+    expect(CloudService.instance.signedIn, isFalse);
+    expect(CloudService.instance.authError, contains('legacy'));
+  });
+  test('wrong callback paths and ports are ignored', () async {
+    await CloudService.instance.handleAuthLink('io.terrastep.app://login-callback/wrong?code=x');
+    await CloudService.instance.handleAuthLink('io.terrastep.app://login-callback:123/?code=x');
+    expect(calls, isEmpty);
+  });
+  test('duplicate simultaneous callbacks consume pending auth only once', () async {
+    await Future.wait([
+      CloudService.instance.handleAuthLink('io.terrastep.app://login-callback/?code=duplicate'),
+      CloudService.instance.handleAuthLink('io.terrastep.app://login-callback/?code=duplicate'),
+    ]);
+    expect(calls.where((c) => c == 'readGoogleAuth').length, 1);
+    expect(calls, isNot(contains('writeAuthSession')));
+  });
+  testWidgets('password visibility can be changed without losing text', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AccountScreen()));
+    await tester.enterText(find.byType(TextFormField).last,'sample-password');
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(find.byTooltip('Hide password'),findsOneWidget);
+  });
+
 }

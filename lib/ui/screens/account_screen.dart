@@ -13,6 +13,7 @@ class _AccountScreenState extends State<AccountScreen> {
   final _code = TextEditingController();
   final _form = GlobalKey<FormState>();
   bool _agree = false;
+  bool _showPassword = false;
   bool _create = false, _recover = false, _busy = false, _sent = false;
   String? _message;
   @override void initState() {
@@ -20,6 +21,9 @@ class _AccountScreenState extends State<AccountScreen> {
     CloudService.instance.addListener(_accountChanged);
   }
   void _accountChanged() {
+    if (mounted && CloudService.instance.authError != null) {
+      setState(() => _message = CloudService.instance.authError);
+    }
     if (mounted && !_busy && CloudService.instance.signedIn && !widget.recoverySession) {
       Navigator.maybePop(context);
     }
@@ -77,8 +81,8 @@ class _AccountScreenState extends State<AccountScreen> {
               TextFormField(controller: _code,decoration: const InputDecoration(labelText: 'Recovery code or copied link'),validator: (s) => s == null || s.trim().isEmpty ? 'Enter the recovery code' : null),
               const SizedBox(height: 16),
             ],
-            TextFormField(controller: _password,obscureText: true,autofillHints: [_create || _recover ? AutofillHints.newPassword : AutofillHints.password],
-              decoration: InputDecoration(labelText: (_recover || widget.recoverySession) ? 'New password' : 'Password'),
+            TextFormField(controller: _password,obscureText: !_showPassword,autofillHints: [_create || _recover ? AutofillHints.newPassword : AutofillHints.password],
+              decoration: InputDecoration(labelText: (_recover || widget.recoverySession) ? 'New password' : 'Password', suffixIcon: IconButton(tooltip: _showPassword ? 'Hide password' : 'Show password', onPressed: () => setState(() => _showPassword = !_showPassword), icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined))),
               validator: (s) => s == null || s.length < 8 ? 'Use at least 8 characters' : null),
             const SizedBox(height: 16),
           ],

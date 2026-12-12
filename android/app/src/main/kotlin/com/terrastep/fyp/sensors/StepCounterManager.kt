@@ -78,7 +78,7 @@ class StepCounterManager(
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
         stepDetectorSensor?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
     }
 

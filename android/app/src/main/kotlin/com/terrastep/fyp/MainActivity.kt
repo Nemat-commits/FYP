@@ -17,6 +17,37 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var documentResult: MethodChannel.Result? = null
+    private var documentFile: File? = null
+    private var documentOwner: String? = null
+    private fun currentOwner(): String? = com.terrastep.fyp.security.SessionVault(this).read()?.let {
+        org.json.JSONObject(it).optJSONObject("user")?.optString("id")?.takeIf { id -> id.isNotBlank() }
+    }
+    private fun requireOwner(owner: String?) {
+        check(com.terrastep.fyp.security.LocalAccess.permits(owner, currentOwner())) { "This walk belongs to another account. Sign in to its owner to open it." }
+    }
+    @Deprecated("Android document activity result bridge")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 7401) return
+        val pending = documentResult ?: return
+        val source = documentFile
+        val owner = documentOwner
+        documentResult = null; documentFile = null; documentOwner = null
+        if (resultCode != RESULT_OK || data?.data == null || source == null) {
+            pending.error("CANCELLED", "Save cancelled. Your original remains on this phone.", null); return
+        }
+        lifecycleScope.launch {
+            try {
+                requireOwner(owner)
+                withContext(Dispatchers.IO) {
+                    val output = contentResolver.openOutputStream(data.data!!, "w") ?: error("Could not open selected document")
+                    output.use { out -> source.inputStream().use { it.copyTo(out) } }
+                }
+                pending.success("selected document")
+            } catch (e: Exception) { pending.error("EXPORT_ERR", e.message, null) }
+        }
+    }
     private var authChannel: MethodChannel? = null
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -29,6 +60,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Export cache is ephemeral; shared copies outside the app are user-controlled.
+        File(cacheDir, "exports").listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3600000 }?.forEach { it.delete() }
         val serviceIntent = Intent(this, WalkRecorderService::class.java)
         startService(serviceIntent)
     }
@@ -67,7 +100,7 @@ class MainActivity : FlutterActivity() {
                             val flags = android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
                             val verifier = android.util.Base64.encodeToString(bytes, flags)
                             val challenge = android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)), flags)
-                            val pending = org.json.JSONObject().put("verifier", verifier).put("created", System.currentTimeMillis()).put("owner", call.argument<String>("owner"))
+                            val pending = org.json.JSONObject().put("verifier", verifier).put("created", System.currentTimeMillis()).put("owner", call.argument<String>("owner")).put("sessionOwner", currentOwner()).put("purpose", call.argument<String>("purpose") ?: "google")
                             com.terrastep.fyp.security.SessionVault(this, "oauth_pending").write(pending.toString())
                             result.success(challenge)
                         } catch (_: Exception) { result.error("OAUTH", "Could not secure Google sign-in", null) }
@@ -85,7 +118,11 @@ class MainActivity : FlutterActivity() {
                     "readAuthSession" -> result.success(com.terrastep.fyp.security.SessionVault(this).read())
                     "writeAuthSession" -> {
                         try {
-                            com.terrastep.fyp.security.SessionVault(this).write(call.argument<String>("value"))
+                            val value = call.argument<String>("value")
+                            val nextOwner = value?.let { org.json.JSONObject(it).optJSONObject("user")?.optString("id") }
+                            val tracking = svc?.buildTelemetryPayload()?.get("status")
+                            check(tracking !in listOf("RECORDING", "PAUSED") || nextOwner == currentOwner()) { "Finish your walk before changing accounts." }
+                            com.terrastep.fyp.security.SessionVault(this).write(value)
                             result.success(null)
                         } catch (_: Exception) { result.error("VAULT", "Could not securely save session", null) }
                     }
@@ -103,15 +140,12 @@ class MainActivity : FlutterActivity() {
                             svc?.stopLocationPreview()
                             withContext(Dispatchers.IO) {
                                 File(cacheDir, "exports").deleteRecursively()
-                                File(filesDir, "gpx").deleteRecursively()
-                                getExternalFilesDir(null)?.let { File(it, "gpx").deleteRecursively() }
                                 val dao = TerrastepDatabase.getInstance(this@MainActivity).walkDao()
-                                dao.getAllSessions().forEach { s ->
+                                dao.getAllSessions().filter { com.terrastep.fyp.security.LocalAccess.permits(it.ownerId, currentOwner()) }.forEach { s ->
                                     s.gpxFilePath?.let { File(it).delete() }
                                     dao.deleteTrackPoints(s.sessionId)
                                     dao.deleteSession(s.sessionId)
                                 }
-                                TerrastepDatabase.getInstance(this@MainActivity).clearAllTables()
                             }
                             result.success(null)
                         }
@@ -130,7 +164,7 @@ class MainActivity : FlutterActivity() {
                         lifecycleScope.launch {
                             try {
                                 checkNotNull(svc) { "Tracker is starting. Retry in a moment." }
-                                result.success(svc.startWalk(call.argument<String>("ownerId"), call.argument<Number>("weightKg")?.toDouble()))
+                                result.success(svc.startWalk(currentOwner(), call.argument<Number>("weightKg")?.toDouble()))
                             } catch (e: Exception) { result.error("START_WALK", e.message, null) }
                         }
                     }
@@ -150,9 +184,12 @@ class MainActivity : FlutterActivity() {
                     }
                     "getSavedSessions" -> {
                         lifecycleScope.launch {
+                            try {
+                            val owner = currentOwner()
                             val list = withContext(Dispatchers.IO) {
                                 val db = TerrastepDatabase.getInstance(this@MainActivity)
                                 db.walkDao().getAllSessions()
+                                    .filter { com.terrastep.fyp.security.LocalAccess.permits(it.ownerId, owner) }
                                     .filterNot { it.title.startsWith("Abbottabad Pilot Trail") }
                                     .map { s ->
                                     mapOf(
@@ -174,28 +211,34 @@ class MainActivity : FlutterActivity() {
                                     )
                                 }
                             }
+                            requireOwner(owner)
                             result.success(list)
+                            } catch (e: Exception) { result.error("HISTORY_ERR", e.message, null) }
                         }
                     }
                     "getSessionDetail" -> {
                         val sessionId = call.argument<String>("sessionId") ?: ""
                         lifecycleScope.launch {
+                            try {
+                            val owner = currentOwner()
                             val detail = withContext(Dispatchers.IO) {
                                 val db = TerrastepDatabase.getInstance(this@MainActivity)
-                                val session = db.walkDao().getSession(sessionId)
+                                val session = db.walkDao().getSession(sessionId) ?: error("Session not found")
+                                requireOwner(session.ownerId)
                                 val points = db.walkDao().getTrackPointsForSession(sessionId)
                                 val gpxFile = session?.gpxFilePath?.let { File(it) }
                                 val gpxContent = if (gpxFile != null && gpxFile.exists()) {
                                     gpxFile.readText()
                                 } else if (session != null) {
                                     val generated = GpxFileWriter.writeSessionGpx(this@MainActivity, session, points)
+                                    db.walkDao().setGpxPath(sessionId, generated.absolutePath)
                                     generated.readText()
                                 } else ""
 
                                 mapOf(
                                     "sessionId" to sessionId,
                                     "gpxXml" to gpxContent,
-                                    "gpxFilePath" to (session?.gpxFilePath ?: ""),
+                                    "gpxFilePath" to (db.walkDao().getSession(sessionId)?.gpxFilePath ?: ""),
                                     "pointCount" to points.size,
                                     "points" to points.map { pt ->
                                         mapOf(
@@ -212,23 +255,54 @@ class MainActivity : FlutterActivity() {
                                     }
                                 )
                             }
+                            requireOwner(owner)
                             result.success(detail)
+                            } catch (e: Exception) { result.error("DETAIL_ERR", e.message, null) }
                         }
                     }
-                    "exportToDownloads" -> {
+                    "exportToDownloads", "prepareShareGpx" -> {
                         val sessionId = call.argument<String>("sessionId") ?: ""
                         lifecycleScope.launch {
                             try {
-                                val savedPath = withContext(Dispatchers.IO) {
+                                check(documentResult == null) { "Finish the current save dialog first." }
+                                val owner = currentOwner()
+                                val file = withContext(Dispatchers.IO) {
                                     val db = TerrastepDatabase.getInstance(this@MainActivity)
                                     val session = db.walkDao().getSession(sessionId)
                                         ?: throw IllegalStateException("Session not found")
+                                    requireOwner(session.ownerId)
                                     val points = db.walkDao().getTrackPointsForSession(sessionId)
+                                    if (call.method == "prepareShareGpx" && call.argument<Boolean>("trimmed") != false) {
+                                        val zones = (call.argument<List<Map<String, Any?>>>("zones") ?: emptyList()).map { z ->
+                                            com.terrastep.fyp.gpx.RoutePrivacy.Zone((z["latitude"] as Number).toDouble(), (z["longitude"] as Number).toDouble(), (z["radius_m"] as Number).toDouble())
+                                        }
+                                        val trimmed = com.terrastep.fyp.gpx.RoutePrivacy.trim(points, zones)
+                                        check(trimmed.isNotEmpty()) { "No route remains after privacy trimming. Share stats only instead." }
+                                        return@withContext GpxFileWriter.writeSessionGpx(this@MainActivity, session, trimmed, privacyCopy = true)
+                                    }
                                     val file = session.gpxFilePath?.let { File(it) }?.takeIf { it.exists() }
                                         ?: GpxFileWriter.writeSessionGpx(this@MainActivity, session, points)
-                                    GpxFileWriter.copyToPublicDownloads(this@MainActivity, file)
+                                    db.walkDao().setGpxPath(sessionId, file.absolutePath)
+                                    file
                                 }
-                                result.success(savedPath)
+                                requireOwner(owner)
+                                if (call.method == "prepareShareGpx") {
+                                    val dir = File(cacheDir, "exports").apply { mkdirs() }
+                                    val shared = File(dir, file.name)
+                                    if (file.canonicalPath != shared.canonicalPath) file.copyTo(shared, overwrite = true)
+                                    result.success(shared.absolutePath)
+                                } else {
+                                    documentResult = result; documentFile = file; documentOwner = owner
+                                    try {
+                                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                            addCategory(Intent.CATEGORY_OPENABLE)
+                                            type = "application/gpx+xml"
+                                            putExtra(Intent.EXTRA_TITLE, file.name)
+                                        }, 7401)
+                                    } catch (e: Exception) {
+                                        documentResult = null; documentFile = null; throw e
+                                    }
+                                }
                             } catch (e: Exception) {
                                 result.error("EXPORT_ERR", e.message, null)
                             }

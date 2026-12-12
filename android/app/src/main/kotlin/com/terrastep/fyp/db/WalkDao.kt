@@ -25,6 +25,9 @@ interface WalkDao {
     @Query("UPDATE walk_sessions SET elapsedDurationMs=:elapsed, movingDurationMs=:moving, totalSteps=:steps, totalDistanceMeters=:distance, status=:state, observedMovingMs=:observed, estimatedActiveKcal=:calories WHERE sessionId=:id AND status!='COMPLETED' AND elapsedDurationMs<=:elapsed")
     suspend fun checkpoint(id: String, elapsed: Long, moving: Long, steps: Int, distance: Double, state: String, observed: Long, calories: Double?)
 
+    @Query("UPDATE walk_sessions SET gpxFilePath=:path WHERE sessionId=:id")
+    suspend fun setGpxPath(id: String, path: String)
+
     @Query("DELETE FROM walk_sessions WHERE sessionId = :sessionId")
     suspend fun deleteSession(sessionId: String)
 

@@ -23,6 +23,9 @@ class CloudService extends ChangeNotifier {
   bool syncing = false;
   bool recoveryRequested = false;
   String? _lastAuthLink;
+  String? authError;
+  Future<void>? _authCallback;
+  final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   Future<void>? _refreshing;
   Timer? _retry;
   String? get userId => (_session?['user'] as Map?)?['id'] as String?;
@@ -52,15 +55,22 @@ class CloudService extends ChangeNotifier {
     } on PlatformException { /* No link or platform unavailable. */ }
     on MissingPluginException { /* Not running on Android. */ }
   }
+  Future<String> _prepareAuth(String purpose, {String? owner}) async {
+    authError = null;
+    final challenge = await _vault.invokeMethod<String>('prepareGoogleAuth', {'owner': owner, 'purpose': purpose});
+    if (challenge == null) throw const CloudException('Could not prepare secure sign-in.');
+    return challenge;
+  }
+
   Future<void> continueWithGoogle({bool link = false}) async {
     if (syncing) throw const CloudException('Wait for sync to finish before changing sign-in methods.');
+    if (signedIn && !link) throw const CloudException('Sign out before choosing a different account, or use Link Google.');
     if (link && !signedIn) throw const CloudException('Sign in before linking Google.');
     final settings = await _http('GET', '/auth/v1/settings', authenticated: false);
     if (settings is! Map || (settings['external'] as Map?)?['google'] != true) {
       throw const CloudException('Google sign-in is not configured yet. Use email for now.');
     }
-    final challenge = await _vault.invokeMethod<String>('prepareGoogleAuth', {'owner': link ? userId : null});
-    if (challenge == null) throw const CloudException('Could not prepare secure Google sign-in.');
+    final challenge = await _prepareAuth('google', owner: link ? userId : null);
     final query = Uri(queryParameters: {
       'provider': 'google', 'redirect_to': 'io.terrastep.app://login-callback/',
       'code_challenge': challenge, 'code_challenge_method': 's256',
@@ -80,7 +90,8 @@ class CloudService extends ChangeNotifier {
     final raw = await _vault.invokeMethod<String>('readGoogleAuth');
     if (raw == null) throw const CloudException('Google sign-in expired. Please start again.');
     final pending = jsonDecode(raw) as Map;
-    if (DateTime.now().millisecondsSinceEpoch - (pending['created'] as num).toInt() > 600000 || pending['owner'] != null && pending['owner'] != userId) {
+    final age = DateTime.now().millisecondsSinceEpoch - ((pending['created'] as num?)?.toInt() ?? 0);
+    if (age < 0 || age > 600000 || pending['sessionOwner'] != userId || pending['owner'] != null && pending['owner'] != userId) {
       await _vault.invokeMethod('clearGoogleAuth');
       throw const CloudException('Google sign-in expired or the account changed. Start again.');
     }
@@ -89,6 +100,7 @@ class CloudService extends ChangeNotifier {
     if (pending['owner'] != null && (data['user'] as Map?)?['id'] != pending['owner']) {
       throw const CloudException('Google linking returned a different account. Your account was not switched.');
     }
+    recoveryRequested = pending['purpose'] == 'recovery';
     await _saveSession(data);
     await _vault.invokeMethod('clearGoogleAuth');
     profile = null; receipts.clear(); achievements.clear();
@@ -96,34 +108,39 @@ class CloudService extends ChangeNotifier {
     unawaited(sync());
   }
 
-  Future<void> handleAuthLink(String link) async {
+  Future<void> handleAuthLink(String link) {
+    // Android can deliver the same callback via onNewIntent and resume. Serialize
+    // exchanges; only one code/verifier pair may mutate the account at a time.
+    if (_authCallback != null) return _authCallback!;
+    final operation = _handleAuthLink(link);
+    _authCallback = operation;
+    return operation.whenComplete(() => _authCallback = null);
+  }
+  Future<void> _handleAuthLink(String link) async {
     if (_lastAuthLink == link) return;
     final uri = Uri.tryParse(link);
-    if (uri == null || uri.scheme != 'io.terrastep.app' || uri.host != 'login-callback') return;
-    _lastAuthLink = link;
+    if (uri == null || uri.scheme != 'io.terrastep.app' || uri.host != 'login-callback' ||
+        uri.hasPort || uri.userInfo.isNotEmpty || (uri.path != '' && uri.path != '/')) return;
     try {
       final values = {...uri.queryParameters, ...Uri.splitQueryString(uri.fragment)};
-      if (values['code'] != null) {
-        if (syncing) throw const CloudException('Wait for sync, then retry Google sign-in.');
-        await _exchangeGoogleCode(values['code']!);
-        notifyListeners();
-        return;
+      if (values.containsKey('access_token') || values.containsKey('refresh_token')) {
+        throw const CloudException('This legacy email link is not supported. Request a new confirmation or recovery email in this app.');
       }
-      if (values['error_description'] != null) throw CloudException(values['error_description']!);
-      if (values['access_token'] == null || values['refresh_token'] == null) return;
-      if (syncing) throw const CloudException('Wait for the current sync, then reopen the email link.');
-      final prior = _session;
-      _session = {'access_token': values['access_token'], 'refresh_token': values['refresh_token'],
-        'expires_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 + (int.tryParse(values['expires_in'] ?? '') ?? 3600)};
-      try {
-        final user = await _http('GET', '/auth/v1/user');
-        await _saveSession({..._session!, 'user': user});
-      } catch (_) { _session = prior; rethrow; }
-      profile = null; receipts.clear(); achievements.clear();
-      recoveryRequested = values['type'] == 'recovery';
-      await loadProfile();
+      if (values['error'] != null || values['error_description'] != null) {
+        await _vault.invokeMethod('clearGoogleAuth');
+        throw const CloudException('Sign-in was cancelled or denied. You can try again or use email.');
+      }
+      final code = values['code'];
+      if (code == null || code.isEmpty) return;
+      if (syncing) throw const CloudException('Wait for sync, then reopen the sign-in link.');
+      await _exchangeGoogleCode(code);
+      _lastAuthLink = link;
+      authError = null;
       notifyListeners();
-    } catch (e) { _lastAuthLink = null; syncError = 'Sign-in link could not be used: $e'; notifyListeners(); }
+    } catch (e) {
+      authError = 'Sign-in could not be completed: $e';
+      notifyListeners();
+    }
   }
   Future<void> updateRecoveredPassword(String password) async {
     await _http('PUT', '/auth/v1/user', body: {'password': password});
@@ -136,7 +153,7 @@ class CloudService extends ChangeNotifier {
     if (authenticated) await _ensureFresh();
     final token = _session?['access_token'] as String?;
     if (authenticated && token == null) throw const CloudException('Sign in to continue.');
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    final client = _client;
     try {
       final request = await client.openUrl(method, Uri.parse('$baseUrl$path')).timeout(const Duration(seconds: 20));
       request.headers.set('apikey', publishableKey);
@@ -150,18 +167,19 @@ class CloudService extends ChangeNotifier {
       try { value = raw.isEmpty ? null : jsonDecode(raw); } catch (_) { value = null; }
       if (response.statusCode >= 400) {
         final message = value is Map ? (value['msg'] ?? value['message'] ?? value['error_description']) : null;
-        throw CloudException(message?.toString() ?? 'Service unavailable (${response.statusCode}). Retry later.');
+        throw CloudException(message?.toString() ?? 'Service unavailable (${response.statusCode}). Retry later.', statusCode: response.statusCode);
       }
       return value;
     } on SocketException { throw const CloudException('Offline. Your walks remain saved on this phone.'); }
     on TimeoutException { throw const CloudException('Connection timed out. Your walks are safe; retry later.'); }
-    finally { client.close(force: true); }
   }
 
   Future<void> _saveSession(Map<String, dynamic> session) async {
     session['expires_at'] ??= DateTime.now().millisecondsSinceEpoch ~/ 1000 + ((session['expires_in'] as num?)?.toInt() ?? 3600);
     await _vault.invokeMethod('writeAuthSession', {'value': jsonEncode(session)});
+    final changedOwner = userId != (session['user'] as Map?)?['id'];
     _session = session;
+    if (changedOwner) { profile = null; receipts.clear(); achievements.clear(); }
     notifyListeners();
   }
 
@@ -177,14 +195,29 @@ class CloudService extends ChangeNotifier {
           authenticated: false, body: {'refresh_token': _session!['refresh_token']});
       await _saveSession(Map<String, dynamic>.from(data as Map));
       completer.complete();
-    } catch (e, st) { completer.completeError(e, st); }
+    } catch (e, st) {
+      if (e is CloudException && [400, 401, 403].contains(e.statusCode)) {
+        // Do not discard sessions for offline/timeouts. Permanent Auth rejection
+        // requires reauthentication; local owned originals remain isolated.
+        try {
+          await _vault.invokeMethod('writeAuthSession', {'value': null});
+          _session = null; profile = null; receipts.clear(); achievements.clear();
+          authError = 'Your session expired. Sign in again to access this account.';
+        } catch (_) {
+          authError = 'Your session expired. Finish the current walk, then sign out and sign in again.';
+        }
+        notifyListeners();
+      }
+      completer.completeError(e, st);
+    }
     finally { _refreshing = null; }
     return completer.future;
   }
 
   Future<String> authenticate(String email, String password, {bool create = false}) async {
+    final challenge = create ? await _prepareAuth('signup') : null;
     final data = await _http('POST', create ? '/auth/v1/signup?redirect_to=io.terrastep.app%3A%2F%2Flogin-callback%2F' : '/auth/v1/token?grant_type=password',
-        authenticated: false, body: {'email': email.trim(), 'password': password});
+        authenticated: false, body: {'email': email.trim(), 'password': password, if (challenge != null) 'code_challenge': challenge, if (challenge != null) 'code_challenge_method': 's256'});
     if (data is Map && data['access_token'] != null) {
       await _saveSession(Map<String, dynamic>.from(data));
       profile = null; receipts.clear(); achievements.clear();
@@ -196,7 +229,8 @@ class CloudService extends ChangeNotifier {
   }
 
   Future<void> requestRecovery(String email) async {
-    await _http('POST', '/auth/v1/recover?redirect_to=io.terrastep.app%3A%2F%2Flogin-callback%2F', authenticated: false, body: {'email': email.trim()});
+    final challenge = await _prepareAuth('recovery');
+    await _http('POST', '/auth/v1/recover?redirect_to=io.terrastep.app%3A%2F%2Flogin-callback%2F', authenticated: false, body: {'email': email.trim(), 'code_challenge': challenge, 'code_challenge_method': 's256'});
   }
   Future<void> confirmRecovery(String email, String code, String password) async {
     final data = await _http('POST', '/auth/v1/verify', authenticated: false,
@@ -348,6 +382,8 @@ class CloudService extends ChangeNotifier {
   }
   Future<void> deleteAccount() async {
     if (syncing) throw const CloudException('Wait for sync to finish before deleting.');
+    final state = await NativeTrackerBridge.getDiagnostics();
+    if (['RECORDING','PAUSED'].contains(state['status'])) throw const CloudException('Finish the current walk before deleting your account.');
     await rpc('delete_my_account');
     await _vault.invokeMethod('deleteLocalHistory');
     final prefs = await SharedPreferences.getInstance();
@@ -360,6 +396,7 @@ class CloudService extends ChangeNotifier {
 
 class CloudException implements Exception {
   final String message;
-  const CloudException(this.message);
+  final int? statusCode;
+  const CloudException(this.message, {this.statusCode});
   @override String toString() => message;
 }

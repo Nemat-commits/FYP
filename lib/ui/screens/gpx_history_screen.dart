@@ -100,6 +100,29 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
     );
   }
 
+  Future<void> _share(String id, Map<String,dynamic> session) async {
+    final choice = await showModalBottomSheet<String>(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const ListTile(title: Text('Share activity'), subtitle: Text('GPX can reveal where you live and when you walked. Shared copies cannot be recalled.')),
+      ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Trimmed GPX'), subtitle: const Text('Remove points near start/end and exclusions; omit timestamps. Review before sharing.'), onTap: () => Navigator.pop(ctx,'trimmed')),
+      ListTile(leading: const Icon(Icons.route_outlined), title: const Text('Full original GPX'), subtitle: const Text('Includes exact coordinates, start/finish and timestamps.'), onTap: () => Navigator.pop(ctx,'full')),
+      ListTile(leading: const Icon(Icons.text_snippet_outlined), title: const Text('Stats only — no location'), onTap: () => Navigator.pop(ctx,'stats')),
+    ])));
+    if (choice == null) return;
+    if (choice == 'stats') {
+      await Share.share('Terrastep walk: ${((session['totalDistanceMeters'] as num? ?? 0)/1000).toStringAsFixed(2)} km · ${session['totalSteps'] ?? 0} steps');
+      return;
+    }
+    final zones = choice == 'trimmed' && CloudService.instance.signedIn ? await CloudService.instance.privacyZones() : <dynamic>[];
+    final path = await NativeTrackerBridge.prepareShareGpx(id, trimmed: choice == 'trimmed', zones: zones);
+    await Share.shareXFiles([XFile(path, mimeType: 'application/gpx+xml')], subject: 'Terrastep walk');
+  }
+
+  Future<bool> _confirmOriginal() async => await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    title: const Text('Save original route?'), content: const Text('This GPX includes precise coordinates and timestamps. Anyone with the file can inspect them. Your private original remains in the app.'), actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('Cancel')),
+      FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('Choose save location')),
+    ])) ?? false;
+
   Future<void> _safe(Future<void> Function() action) async {
     try { await action(); } catch(e) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
   }
@@ -160,13 +183,6 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                     return Padding(padding: const EdgeInsets.only(top: 10), child: Text(receipt == null ? 'Private fitness · not verified for competition' : '${receipt['status'].toString().replaceAll('_', ' ')} · ${receipt['reason']}'));
                                   }),
                                   if (_cloud) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Private summary restored from cloud. Exact routes and GPX remain on the original phone.')),
-                                  if (gpxPath.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      gpxPath,
-                                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                    ),
-                                  ],
                                   const SizedBox(height: 10),
                                   if (!_cloud) Wrap(
                                     spacing: 8,
@@ -178,6 +194,7 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                       ),
                                       OutlinedButton.icon(
                                         onPressed: () => _safe(() async {
+                                          if (!await _confirmOriginal()) return;
                                           final saved = await NativeTrackerBridge.exportToDownloads(sessionId);
                                           if (!context.mounted) return;
                                           ScaffoldMessenger.of(context).showSnackBar(
@@ -185,11 +202,11 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                           );
                                         }),
                                         icon: const Icon(Icons.download, size: 18),
-                                        label: const Text('Save to Downloads'),
+                                        label: const Text('Save GPX…'),
                                       ),
                                       if (gpxPath.isNotEmpty)
                                         OutlinedButton.icon(
-                                          onPressed: () => Share.shareXFiles([XFile(gpxPath)]),
+                                          onPressed: () => _safe(() => _share(sessionId, s)),
                                           icon: const Icon(Icons.share, size: 18),
                                           label: const Text('Share .gpx'),
                                         ),
