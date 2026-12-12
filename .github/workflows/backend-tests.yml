@@ -45,6 +45,8 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$file" > sql-output.log 2>&1 || { cat sql-output.log; tail -20 sql-output.log | sed 's/^/::error::/'; exit 1; }
           done
       - name: Install isolated concurrency test driver
-        run: python3 -m pip install 'psycopg[binary]==3.2.3'
+        run: |
+          python3 -m venv /tmp/terrastep-sql-test
+          /tmp/terrastep-sql-test/bin/pip install 'psycopg[binary]==3.2.3'
       - name: Concurrent referee submissions and replay
-        run: python3 scripts/test_referee_concurrency.py
+        run: /tmp/terrastep-sql-test/bin/python scripts/test_referee_concurrency.py
