@@ -301,7 +301,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
         cameraOptions: CameraOptions(center: Point(coordinates: Position(AppConfig.abbottabadLon,AppConfig.abbottabadLat)),zoom: 15.5),
         onMapCreated: _onMapCreated,onStyleLoadedListener: _onStyleLoaded,
         onScrollListener: (_) { if (mounted && _followUser) setState(() => _followUser = false); }),
-      SafeArea(child: Padding(padding: const EdgeInsets.all(16),child: Column(crossAxisAlignment: CrossAxisAlignment.end,children: [GlassPanel(padding: const EdgeInsets.all(16),child: Row(children: [
+      SafeArea(child: Padding(padding: const EdgeInsets.all(16),child: Column(crossAxisAlignment: CrossAxisAlignment.end,children: [GlassPanel(frosted:true,padding: const EdgeInsets.all(16),child: Row(children: [
         Icon(Icons.terrain_outlined,color: scheme.primary),const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,mainAxisSize: MainAxisSize.min,children: [
           Text('TERRASTEP',style: TextStyle(letterSpacing: 3,fontSize: 11,fontWeight: FontWeight.bold,color: scheme.primary)),
@@ -310,7 +310,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
         IconButton(tooltip: 'Settings',icon: const Icon(Icons.tune),onPressed: () => Navigator.push(context,MaterialPageRoute<void>(builder: (_) => const SettingsScreen()))),
       ])),
       const SizedBox(height:12),
-      GlassPanel(padding: const EdgeInsets.all(4),child: Column(children: [
+      GlassPanel(frosted:true,padding: const EdgeInsets.all(4),child: Column(children: [
         IconButton(tooltip: 'Locate me',icon: const Icon(Icons.my_location),onPressed: () { setState(() => _followUser = true); _cameraFix = null; _enableLocation(); }),
         IconButton(tooltip: 'Tilt map',icon: const Icon(Icons.view_in_ar_outlined),onPressed: () { setState(() => _is3DPitch = !_is3DPitch); _updateMapLayersAndCamera(_telemetry); }),
         IconButton(tooltip: 'Map style',icon: const Icon(Icons.layers_outlined),onPressed: _cycleStyle),
@@ -318,7 +318,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       ])),
       ]))),
       Align(alignment: Alignment.bottomCenter,child: Padding(padding: const EdgeInsets.all(16),child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: box.maxHeight * .53),child: GlassPanel(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+        constraints: BoxConstraints(maxHeight: box.maxHeight * .53),child: GlassPanel(frosted:true,child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children: [
           Row(children: [Icon(_telemetry['hasLocationFix'] == true ? Icons.gps_fixed : Icons.gps_not_fixed,size: 18,color: scheme.primary),const SizedBox(width: 8),
             Expanded(child: Text(_locationMessage ?? (_telemetry['recoveryWarning'] as String?) ?? (_telemetry['hasLocationFix'] == true ? 'GPS ±${accuracy.toStringAsFixed(0)} m · ${accuracy > 25 ? 'weak signal' : 'ready'}' : 'Location starts when you choose'),style: Theme.of(context).textTheme.labelLarge))]),
           const SizedBox(height: 16),

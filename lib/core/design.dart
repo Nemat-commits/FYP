@@ -39,7 +39,8 @@ class AppAppearance {
 class GlassPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  const GlassPanel({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+  final bool frosted;
+  const GlassPanel({super.key, required this.child, this.padding = const EdgeInsets.all(20), this.frosted = false});
   @override Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final reduced = MediaQuery.of(context).disableAnimations;
@@ -49,7 +50,7 @@ class GlassPanel extends StatelessWidget {
       borderRadius: BorderRadius.circular(18), border: Border.all(color: scheme.outlineVariant.withOpacity(.55)),
       boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 12,offset: Offset(0,4))]),
       child: Padding(padding: padding,child: child));
-    return ClipRRect(borderRadius: BorderRadius.circular(18),child: reduced ? content :
+    return ClipRRect(borderRadius: BorderRadius.circular(18),child: reduced || !frosted ? content :
       BackdropFilter(filter: ImageFilter.blur(sigmaX: 14,sigmaY: 14),child: content));
   }
 }

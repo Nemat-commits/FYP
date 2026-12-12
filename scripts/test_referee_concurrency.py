@@ -15,7 +15,7 @@ assert os.environ.get('PGHOST') in ('localhost', '127.0.0.1'), 'Never run this f
 users = [str(uuid.uuid4()), str(uuid.uuid4())]
 walks = [str(uuid.uuid4()), str(uuid.uuid4())]
 cell = '89acacacacacaca'
-start = datetime.now(timezone.utc) - timedelta(minutes=10)
+start = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=10)
 points = [dict(lat=34.16, lon=73.22+i*.00008, timestampUtcMs=int((start+timedelta(seconds=10*i)).timestamp()*1000),
                elapsedRealtimeMs=100000+i*10000, accuracy=5, steps=i*12, segmentIndex=0, mock=False) for i in range(19)]
 barrier = threading.Barrier(2)

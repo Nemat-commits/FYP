@@ -29,19 +29,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Isolated Auth and cron contracts
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/ci_bootstrap.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/ci_bootstrap.sql > sql-output.log 2>&1 || { cat sql-output.log; tail -20 sql-output.log | sed 's/^/::error::/'; exit 1; }
       - name: Apply complete ordered migration chain
         run: |
           for file in supabase/migrations/*.sql; do
             echo "Applying $file"
-            psql -v ON_ERROR_STOP=1 -f "$file"
+            psql -v ON_ERROR_STOP=1 -f "$file" > sql-output.log 2>&1 || { cat sql-output.log; tail -20 sql-output.log | sed 's/^/::error::/'; exit 1; }
           done
       - name: Execute security, scoring and privacy regressions
         run: |
           for file in supabase/tests/*.sql; do
             if [[ "$file" == *ci_bootstrap.sql ]]; then continue; fi
             echo "Testing $file"
-            psql -v ON_ERROR_STOP=1 -f "$file"
+            psql -v ON_ERROR_STOP=1 -f "$file" > sql-output.log 2>&1 || { cat sql-output.log; tail -20 sql-output.log | sed 's/^/::error::/'; exit 1; }
           done
       - name: Install isolated concurrency test driver
         run: python3 -m pip install 'psycopg[binary]==3.2.3'

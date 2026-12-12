@@ -5,6 +5,7 @@ import '../../core/design.dart';
 import '../../services/cloud_service.dart';
 import '../../services/native_tracker_bridge.dart';
 import 'account_screen.dart';
+import 'private_zone_picker.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -33,7 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final patch = await showDialog<Map<String,dynamic>>(context: context,builder: (ctx) => AlertDialog(
         title: const Text('Your walking profile'),content: SingleChildScrollView(child: Form(key: form,child: Column(mainAxisSize: MainAxisSize.min,children: [
           TextFormField(controller: name,maxLength: 32,decoration: const InputDecoration(labelText: 'Nickname'),validator: (s) => (s?.trim().length ?? 0)<2 ? 'Use 2–32 characters' : null),
-          const SizedBox(height:12),DropdownButtonFormField<String>(isExpanded:true,value:avatar,decoration:const InputDecoration(labelText:'Avatar palette'),items:['forest','river','sunrise'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)avatar=v;}),
+          const SizedBox(height:12),DropdownButtonFormField<String>(isExpanded:true,value:avatar,decoration:const InputDecoration(labelText:'Avatar palette'),items:['forest','river','sunrise'].map((v)=>DropdownMenuItem(value:v,child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:7,backgroundColor:avatarColor(v)),const SizedBox(width:8),Text('${v[0].toUpperCase()}${v.substring(1)}')]))).toList(),onChanged:(v){if(v!=null)avatar=v;}),
           const SizedBox(height: 12),TextFormField(controller: goal,keyboardType: TextInputType.number,decoration: const InputDecoration(labelText: 'Daily step goal (optional)'),validator: (s) => s!.isEmpty || (int.tryParse(s) != null && int.parse(s)>=1000 && int.parse(s)<=50000) ? null : 'Choose 1,000–50,000'),
           const SizedBox(height:12),DropdownButtonFormField<String>(isExpanded:true,value:ageBand,decoration:const InputDecoration(labelText:'Calorie model age band (optional)'),items:const [DropdownMenuItem(value:'unspecified',child:Text('Not provided — hide calories')),DropdownMenuItem(value:'19_59',child:Text('19–59 years')),DropdownMenuItem(value:'other',child:Text('Other — hide calories'))],onChanged:(v){if(v!=null)ageBand=v;}),
           const SizedBox(height: 12),TextFormField(controller: weight,keyboardType: const TextInputType.numberWithOptions(decimal: true),decoration: const InputDecoration(labelText: 'Weight in kg (optional, private)'),validator: (s) => s!.isEmpty || (double.tryParse(s) != null && double.parse(s)>=25 && double.parse(s)<=350) ? null : 'Choose 25–350 kg'),
@@ -73,7 +74,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     var color=selected['color'] as String;
     final patch=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Name your territory'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
       TextField(controller:name,maxLength:32,decoration:const InputDecoration(labelText:'Name (2–32 characters)')),const SizedBox(height:12),
-      DropdownButtonFormField<String>(isExpanded:true,value:color,decoration:const InputDecoration(labelText:'Color'),items:['forest','river','sunrise'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)color=v;}),
+      DropdownButtonFormField<String>(isExpanded:true,value:color,decoration:const InputDecoration(labelText:'Color'),items:['forest','river','sunrise'].map((v)=>DropdownMenuItem(value:v,child:Row(mainAxisSize:MainAxisSize.min,children:[CircleAvatar(radius:7,backgroundColor:avatarColor(v)),const SizedBox(width:8),Text('${v[0].toUpperCase()}${v.substring(1)}')]))).toList(),onChanged:(v){if(v!=null)color=v;}),
     ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:(){if(name.text.trim().length>=2)Navigator.pop(ctx,{'p_cell_id':selected['cell_id'],'p_name':name.text.trim(),'p_color':color});},child:const Text('Save'))]));
     Future<void>.delayed(const Duration(seconds:1),name.dispose);
     if(patch!=null)await cloud.rpc('customize_territory',patch);
@@ -99,7 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if(result!=null)await cloud.report(null,'Safety concern: $result');
   }
   Future<void> _clearLocal() async {
-    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete all walks on this phone?'),content:const Text('This finishes any active recording and deletes all app-local walks and GPX files, including guest history and walks not yet synced. Cloud backups and files exported outside the app are unchanged. Export anything important first.'),actions:[
+    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete this account’s local walks?'),content:const Text('This finishes any active recording and deletes local walks and GPX files belonging to the current account (or guest history when signed out). Other accounts’ originals are retained. Unsynced walks for this account will be lost. Cloud backups and files exported outside the app are unchanged. Export anything important first.'),actions:[
       TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete local history'))]));
     if(yes==true)await _run(cloud.clearLocalHistory);
   }
@@ -107,7 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirm = TextEditingController();
     final yes = await showDialog<bool>(context: context,builder: (ctx) => AlertDialog(
       title: const Text('Permanently delete account?'),content: Column(mainAxisSize: MainAxisSize.min,children: [
-        const Text('This removes your cloud identity, private activity, reports, blocks, privacy zones and competitive data. All walks and GPX files stored inside this app on this phone are also deleted, including guest history. Export first. Copies you exported outside the app cannot be removed automatically. Type DELETE to continue.'),
+        const Text('This removes your cloud identity, private activity, reports, blocks, privacy zones and competitive data. This account’s local walks and GPX files are also deleted. Guest history and other accounts’ originals are retained. Export first. Copies you exported outside the app cannot be removed automatically. Type DELETE to continue.'),
         const SizedBox(height: 16),TextField(controller: confirm,decoration: const InputDecoration(labelText: 'DELETE')),
       ]),actions: [TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Cancel')),
         TextButton(onPressed: () { if(confirm.text=='DELETE') Navigator.pop(ctx,true); },child: const Text('Delete permanently'))]));
@@ -117,13 +118,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override Widget build(BuildContext context) => AnimatedBuilder(animation: cloud,builder: (context,_) => Scaffold(
     appBar: AppBar(title: const Text('Settings & privacy')),
     body: ListView(padding: const EdgeInsets.all(20),children: [
-      const PageIntro(eyebrow: 'Preferences',title: 'Settings & privacy',subtitle: 'Appearance, account and data controls.'),
+      Text('Appearance',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:12),
       if (_busy) const LinearProgressIndicator(),
       if (_message != null) Padding(padding: const EdgeInsets.all(12),child: Text(_message!)),
       GlassPanel(child: Column(children: [
         ListTile(contentPadding: EdgeInsets.zero,leading: const Icon(Icons.palette_outlined),title: const Text('Appearance'),subtitle: const Text('Readable outdoors. Respects reduced motion.')),
         ValueListenableBuilder<ThemeMode>(valueListenable: AppAppearance.mode,builder: (_,mode,__) => DropdownButtonFormField<ThemeMode>(isExpanded:true,value: mode,
-          decoration: const InputDecoration(labelText: 'Theme'),items: ThemeMode.values.map((m) => DropdownMenuItem(value:m,child:Text(m.name))).toList(),onChanged: (m) { if(m!=null) AppAppearance.setMode(m); })),
+          decoration: const InputDecoration(labelText: 'Theme'),items: ThemeMode.values.map((m) => DropdownMenuItem(value:m,child:Text(switch(m){ThemeMode.dark=>'Dark',ThemeMode.light=>'Light',ThemeMode.system=>'System default'}))).toList(),onChanged: (m) { if(m!=null) AppAppearance.setMode(m); })),
       ])),const SizedBox(height: 16),
       Card(child: Column(children: [
         ListTile(leading: const Icon(Icons.person_outline),title: Text(cloud.email ?? 'Private on this phone'),subtitle: Text(cloud.signedIn ? 'Email account • private fitness' : 'Sign in to back up new walks'),
@@ -143,10 +144,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ])),
       Card(child: Column(children: [
-        ListTile(leading: const Icon(Icons.delete_sweep_outlined),title: const Text('Delete all local history'),onTap: _busy ? null : _clearLocal),
+        ListTile(leading: const Icon(Icons.delete_sweep_outlined),title: const Text('Delete this account’s local history'),onTap: _busy ? null : _clearLocal),
         ListTile(leading: const Icon(Icons.health_and_safety_outlined),title: const Text('Safety, privacy & game rules'),onTap: () => showDialog<void>(context: context,builder: (ctx) => AlertDialog(title: const Text('Walk safely. Rest freely.'),
           content: const SingleChildScrollView(child: Text('Start, pause and finish walks explicitly. Location is used while previewing the map or recording your walk. A visible notification accompanies recording.\n\nFitness history is private. Only new walks started while signed in are bound to that account. Offline walks remain on-device until you reconnect. Start online with competition enabled to receive a ranked ticket; otherwise the walk is personal fitness only.\n\nRules v1: 1 point per verified moving minute; 6 points per cell per day, 45 per person per day (Asia/Karachi). Scores decay over 7 days. Seasons last 28 days, with a 24-hour upload grace. Speed and body weight do not multiply points. Public results are delayed at least 30 minutes.\n\nExact route evidence is sent to the referee but is not stored in application tables. Supabase infrastructure logs follow the project retention settings. Local routes remain until you delete app history. Public territory can still suggest places you visit: use exclusion zones or leave competition.\n\nTerritory grants no rights to land. Avoid roads, homes, restricted areas and unsafe places. Do not use the map while crossing roads. No health or anti-cheat guarantees. Report unsafe cells through support.\n\nTo report or block a player, open their League entry. Operators review reports in Supabase player_reports. Contact your pilot organizer for help or an appeal.')),
           actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Understood'))]))),
+        ListTile(leading: const Icon(Icons.info_outline),title: const Text('About Terrastep'),subtitle: const Text('0.4.0+40 · Android evaluation build'),onTap: () => showAboutDialog(context:context,applicationName:'Terrastep',applicationVersion:'0.4.0+40',children:[const Text('Private walking and an optional adult territory pilot. Not a medical device or proof of land ownership.') ])),
+        ListTile(leading: const Icon(Icons.gavel_outlined),title: const Text('Open-source licenses'),onTap: () => showLicensePage(context:context,applicationName:'Terrastep',applicationVersion:'0.4.0+40')),
         ListTile(leading: const Icon(Icons.monitor_heart_outlined),title: const Text('Tracking diagnostics'),onTap: _busy ? null : () => _run(() async {
           final d=await NativeTrackerBridge.getDiagnostics(); if(!mounted) return;
           await showDialog<void>(context: context,builder:(ctx)=>AlertDialog(title:const Text('Device diagnostics'),content:SingleChildScrollView(child:SelectableText(const JsonEncoder.withIndent('  ').convert(d))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
@@ -174,14 +177,19 @@ class _PrivacyZonesState extends State<_PrivacyZones> {
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Exclusion zones')),body:ListView(padding:const EdgeInsets.all(20),children:[
-    const Text('No ranked credit is awarded within these circles. Existing public results are not retroactively hidden. Leave competition to hide your public identity. Coordinates stay private.'),const SizedBox(height:16),
+    const Text('Every pilot cell intersecting a circle is excluded. Adding a zone also withdraws your existing credit and published identity/styles in those cells. Copies others already saved cannot be recalled. Coordinates stay private.'),const SizedBox(height:16),
     if(error!=null)Text(error!),if(busy)const LinearProgressIndicator(),
     ...zones.map((z)=>Card(child:ListTile(title:Text('${z['radius_m']} m exclusion'),subtitle:Text('${z['latitude']}, ${z['longitude']}'),trailing:IconButton(tooltip:'Delete zone',icon:const Icon(Icons.delete_outline),onPressed:busy?null:()=>run(()=>CloudService.instance.deleteZone(z['id'] as String)))))),
-    Form(key:form,child:Column(children:[
+    FilledButton.icon(onPressed:busy?null:() async {
+      final selected=await Navigator.push<Map<String,dynamic>>(context,MaterialPageRoute(builder:(_)=>const PrivateZonePicker()));
+      if(selected!=null)await run(()=>CloudService.instance.addZone(selected['latitude'] as double,selected['longitude'] as double,selected['radius_m'] as int));
+    },icon:const Icon(Icons.map_outlined),label:const Text('Choose a place on the map')),
+    const SizedBox(height:16),
+    ExpansionTile(title:const Text('Advanced: enter coordinates'),children:[Form(key:form,child:Column(children:[
       TextFormField(controller:lat,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Latitude'),validator:(s){final n=double.tryParse(s??'');return n!=null&&n.isFinite&&n>=-90&&n<=90?null:'Enter −90 to 90';}),const SizedBox(height:12),
       TextFormField(controller:lon,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Longitude'),validator:(s){final n=double.tryParse(s??'');return n!=null&&n.isFinite&&n>=-180&&n<=180?null:'Enter −180 to 180';}),const SizedBox(height:12),
       TextFormField(controller:radius,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Radius in meters'),validator:(s){final n=int.tryParse(s??'');return n!=null&&n>=100&&n<=5000?null:'Enter 100–5,000';}),const SizedBox(height:16),
       FilledButton.icon(onPressed:busy?null:(){if(form.currentState!.validate())run(()=>CloudService.instance.addZone(double.parse(lat.text),double.parse(lon.text),int.parse(radius.text)));},icon:const Icon(Icons.add_location_alt_outlined),label:const Text('Add private zone')),
-    ])),
+    ]))]),
   ]));
 }

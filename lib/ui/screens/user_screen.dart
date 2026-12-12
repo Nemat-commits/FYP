@@ -103,7 +103,7 @@ class _UserScreenState extends State<UserScreen> {
   Widget _fitnessSummary() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final from = _period == 0 ? today : _period == 1 ? today.subtract(Duration(days: today.weekday-1)) : DateTime(now.year,now.month);
+    final from = _period == 3 ? DateTime(1970) : _period == 0 ? today : _period == 1 ? today.subtract(Duration(days: today.weekday-1)) : DateTime(now.year,now.month);
     final selected = _sessions.where((s) {
       final time = s['startTimeUtcMs'];
       return time is num && !DateTime.fromMillisecondsSinceEpoch(time.toInt()).isBefore(from);
@@ -113,7 +113,7 @@ class _UserScreenState extends State<UserScreen> {
     final goal = (CloudService.instance.profile?['daily_goal'] as num?)?.toInt();
     return GlassPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
       Text('Activity',style: Theme.of(context).textTheme.titleLarge),const SizedBox(height: 12),
-      Wrap(spacing: 8,children: ['Today','Week','Month'].asMap().entries.map((e) => ChoiceChip(label: Text(e.value),selected: _period==e.key,onSelected: (_) => setState(() => _period=e.key))).toList()),
+      Wrap(spacing: 8,children: ['Today','Week','Month','All time'].asMap().entries.map((e) => ChoiceChip(label: Text(e.value),selected: _period==e.key,onSelected: (_) => setState(() => _period=e.key))).toList()),
       const SizedBox(height: 16), Text('$steps measured steps · $minutes active min'),
       const SizedBox(height: 8),Text('${selected.length} saved walks · device calendar time'),
       if (goal != null && _period==0) ...[
@@ -147,17 +147,6 @@ class _UserScreenState extends State<UserScreen> {
               trailing: IconButton(tooltip:'Edit name',icon:const Icon(Icons.edit_outlined),onPressed:_editName)));
           }),
           const SizedBox(height: 16),
-          AnimatedBuilder(animation: CloudService.instance, builder: (_, __) {
-            final cloud = CloudService.instance;
-            return GlassPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(cloud.signedIn ? 'Private backup' : 'Save beyond this phone', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8), Text(cloud.signedIn ? (cloud.syncError ?? (cloud.syncing ? 'Syncing saved walks…' : 'New walks are backed up when you reconnect.')) : 'Guest walks stay on this phone. Sign in before your next walk to enable private backup.'),
-              const SizedBox(height: 12), FilledButton.tonalIcon(onPressed: cloud.syncing ? null : () async {
-                if (cloud.signedIn) { await cloud.sync(); } else if (context.mounted) { await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountScreen())); }
-              }, icon: Icon(cloud.signedIn ? Icons.sync : Icons.lock_outline), label: Text(cloud.signedIn ? 'Sync now' : 'Sign in / Create account')),
-            ]));
-          }),
-          const SizedBox(height: 16),
           Card(child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -172,6 +161,17 @@ class _UserScreenState extends State<UserScreen> {
           )),
           const SizedBox(height: 16),
           _fitnessSummary(),
+          const SizedBox(height: 16),
+          AnimatedBuilder(animation: CloudService.instance, builder: (_, __) {
+            final cloud = CloudService.instance;
+            return GlassPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(cloud.signedIn ? 'Private backup' : 'Account & backup', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8), Text(cloud.signedIn ? (cloud.syncError ?? (cloud.syncing ? 'Syncing saved walks…' : 'New walks are backed up when you reconnect.')) : 'Guest walks stay on this phone. Sign in before your next walk to enable private backup.'),
+              const SizedBox(height: 12), FilledButton.tonalIcon(onPressed: cloud.syncing ? null : () async {
+                if (cloud.signedIn) { await cloud.sync(); } else if (context.mounted) { await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountScreen())); }
+              }, icon: Icon(cloud.signedIn ? Icons.sync : Icons.lock_outline), label: Text(cloud.signedIn ? 'Sync now' : 'Sign in / Create account')),
+            ]));
+          }),
           const SizedBox(height: 16),
           Card(child: ListTile(leading: const Icon(Icons.route_outlined), title: const Text('Activity history'), subtitle: const Text('Saved walks, GPX files and verification'), trailing: const Icon(Icons.arrow_forward), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const GpxHistoryScreen())))),
         ],

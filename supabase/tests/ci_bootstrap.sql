@@ -8,6 +8,9 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth to anon,authenticated,service_role;
 grant execute on function auth.uid() to anon,authenticated,service_role;
 create schema extensions;
+-- The disposable PostGIS image initializes its extension in public. Recreate
+-- it in the same extensions schema used by Supabase before migration 001.
+drop extension if exists postgis cascade;
 create extension postgis schema extensions;
 -- Scheduling is mocked; job registration SQL is exercised, real pg_cron execution
 -- and Supabase Auth/email/HTTP behavior are covered separately by live checks.
