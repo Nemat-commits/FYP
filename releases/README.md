@@ -12,4 +12,4 @@ ARM64, Android 8.0/API 26 or newer. Evaluation release-mode APK, **debug-signed*
 
 Accounts and private backup are configured for Terrasetp. Ranked play is intentionally closed until the organizer installs reviewed safe cells. No demo walks or fabricated winners are included.
 
-The GitHub v0.3.3 release remains historical and must not be overwritten with this APK. See the root README and `docs/PILOT_OPERATIONS.md` for activation and physical-device checks.
+**[Download the latest APK](https://github.com/Nemat-commits/FYP/releases/latest/download/terrastep-latest-arm64.apk)** from the front-page [Latest release](https://github.com/Nemat-commits/FYP/releases/latest). Successful Android builds update this release automatically, together with its checksum and build metadata. Failed or superseded builds do not replace it. The v0.3.3 release remains historical. See `docs/PILOT_OPERATIONS.md` for activation and physical-device checks.

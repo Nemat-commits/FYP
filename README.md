@@ -17,9 +17,11 @@ Postgres—not Flutter—assigns reviewed H3 polygons, validates timestamp/elaps
 Public ownership and territory styling use snapshots delayed **at least 30 minutes**. Exact routes/live opponent locations are never exposed by the public read RPCs. Raw evidence is not persisted in application tables. Infrastructure log retention is a separate Supabase operator responsibility.
 
 ## Install / run
-**Final Android validation:** [successful run 48834028977](https://github.com/Nemat-commits/FYP/actions/runs/48834028977).
+**[Download latest Android APK](https://github.com/Nemat-commits/FYP/releases/latest/download/terrastep-latest-arm64.apk)** · [Latest release details](https://github.com/Nemat-commits/FYP/releases/latest)
 
-The current evaluation APK is in [`releases/`](releases/README.md). Its historical filename is retained to avoid duplicate large binaries. Check `build-info.json`, `SHA256SUMS` and the linked successful workflow before distributing it; the older GitHub **v0.3.3 release is not this upgrade**.
+**Android validation for the current APK:** [successful run 48921568507](https://github.com/Nemat-commits/FYP/actions/runs/48921568507).
+
+The current evaluation APK is in [`releases/`](releases/README.md). Its historical filename is retained to avoid duplicate large binaries. Check `build-info.json`, `SHA256SUMS` and the linked successful workflow before distributing it; the GitHub **Latest release** is refreshed automatically after successful Android builds. Older releases remain historical.
 
 Pinned toolchain: Flutter **3.27.4**, Java **17**, AGP 8.5.2/Kotlin 1.9.22/Gradle 8.7, Mapbox **2.8.0**, compile SDK 35, ARM64/min SDK 26. Do not upgrade the toolchain to work around an unrelated local Flutter selection.
 

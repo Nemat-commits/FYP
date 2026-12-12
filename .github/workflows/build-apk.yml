@@ -111,6 +111,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Publish installable APK to branch
+        id: publish_apk
         run: |
           # An older successful build must never overwrite a newer source tree.
           git fetch origin "$GITHUB_REF_NAME"
@@ -139,3 +140,10 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Publish installable Terrastep ARM64 APK [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      - name: Refresh GitHub Latest release
+        if: steps.publish_apk.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_apk_release.sh
