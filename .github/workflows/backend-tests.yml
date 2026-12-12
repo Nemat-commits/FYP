@@ -44,6 +44,9 @@ jobs:
             echo "Testing $file"
             psql -v ON_ERROR_STOP=1 -f "$file" > sql-output.log 2>&1 || { cat sql-output.log; tail -20 sql-output.log | sed 's/^/::error::/'; exit 1; }
           done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Install isolated concurrency test driver
         run: |
           python3 -m venv /tmp/terrastep-sql-test

@@ -116,6 +116,12 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     setState(() => _busy = true);
     try {
       if (!await _enableLocation()) return;
+      final proceed = await showDialog<bool>(context: context,builder: (ctx) => AlertDialog(
+        title: const Text('Recording permissions'),content: const Text('Activity recognition reads your step sensor to corroborate walking. Notifications keep recording controls accessible while the screen is locked. Location is used only for preview or an explicitly started walk.'),actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Not now')),
+          FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Continue')),
+        ]));
+      if (proceed != true) return;
       final permissions = await [Permission.activityRecognition, Permission.notification].request();
       if (permissions[Permission.activityRecognition]?.isGranted != true) {
         throw Exception('Allow physical activity permission to record steps.');
@@ -124,6 +130,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       final result = await NativeTrackerBridge.startWalk(ownerId: CloudService.instance.userId, weightKg: CloudService.instance.profile?['age_band'] == '19_59' ? (CloudService.instance.profile?['weight_kg'] as num?)?.toDouble() : null);
       final id = result['sessionId'] as String?;
       if (id != null) await CloudService.instance.bindWalk(id);
+      if (mounted && CloudService.instance.syncError != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(CloudService.instance.syncError!)));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -165,7 +172,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       await map.style.addSource(GeoJsonSource(id: 'pilot-territory', data: jsonEncode({'type':'FeatureCollection','features':[]})));
       await map.style.addLayer(FillLayer(id: 'pilot-fill', sourceId: 'pilot-territory', fillColor: 0xFF12936B, fillOpacity: 0.22));
       await map.style.addLayer(LineLayer(id: 'pilot-outline', sourceId: 'pilot-territory', lineColor: 0xFF79E4B5, lineWidth: 1.5));
-      await map.style.setStyleLayerProperty('pilot-fill', 'fill-color', ['case', ['==', ['get','owned'], true], ['match', ['get','color'], 'river', '#225EA8', 'sunrise', '#985218', '#12936B'], '#71867C']);
+      await map.style.setStyleLayerProperty('pilot-fill', 'fill-color', ['case', ['==', ['get','owned'], true], ['match', ['get','color'], 'river', '#225EA8', 'sunrise', '#985218', 'neutral', '#71867C', '#12936B'], '#71867C']);
       await map.style.addLayer(SymbolLayer(id:'pilot-labels',sourceId:'pilot-territory',textField:'{name}',textSize:11,textColor:0xFF143C2D,textHaloColor:0xFFFFFFFF,textHaloWidth:1));
       _layersInitialized = true;
       await _loadTerritory();
