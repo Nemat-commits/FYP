@@ -54,9 +54,9 @@ jobs:
           result=$?
           cat analyze-output.log
           if [ "$result" -ne 0 ]; then
-            while IFS= read -r line; do
+            grep -E 'error •|error -|Error:' analyze-output.log | head -10 | while IFS= read -r line; do
               echo "::error::${line//%/%25}"
-            done < analyze-output.log
+            done
           fi
           exit "$result"
 
@@ -87,7 +87,8 @@ jobs:
             python3 - <<'PY'
           from pathlib import Path
           lines = Path('build-output.log').read_text(errors='replace').splitlines()
-          for line in lines[-100:]:
+          errors = [line for line in lines if line.lstrip().startswith(('e:', 'error:', 'Error:', '* What went wrong:', '> '))]
+          for line in (errors or lines[-10:])[:10]:
               if line.strip():
                   escaped = line.replace('%', '%25').replace('\r', '%0D')
                   print(f'::error::{escaped}')

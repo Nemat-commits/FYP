@@ -450,7 +450,7 @@ class WalkRecorderService : Service() {
         val loc = lastRawLocation
         val fixAgeMs = loc?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 }
         val hasFix = loc != null && fixAgeMs != null && fixAgeMs in 0..15000
-        return mapOf(
+        return mapOf<String, Any?>(
             "sessionId" to currentSessionId,
             "recoveryWarning" to recoveryWarning,
             "status" to status,
