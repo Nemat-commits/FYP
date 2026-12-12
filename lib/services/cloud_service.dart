@@ -235,6 +235,8 @@ class CloudService extends ChangeNotifier {
     await _http('POST', '/auth/v1/recover?redirect_to=io.terrastep.app%3A%2F%2Flogin-callback%2F', authenticated: false, body: {'email': email.trim(), 'code_challenge': challenge, 'code_challenge_method': 's256'});
   }
   Future<void> confirmRecovery(String email, String code, String password) async {
+    if (syncing) throw const CloudException('Wait for sync to finish before recovering an account.');
+    await _vault.invokeMethod('assertAccountChangeAllowed');
     final data = await _http('POST', '/auth/v1/verify', authenticated: false,
         body: _recoveryBody(email, code));
     await _saveSession(Map<String, dynamic>.from(data as Map));

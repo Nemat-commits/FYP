@@ -6,6 +6,10 @@ on:
       - "arena/**"
   workflow_dispatch:
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -108,6 +112,12 @@ jobs:
 
       - name: Publish installable APK to branch
         run: |
+          # An older successful build must never overwrite a newer source tree.
+          git fetch origin "$GITHUB_REF_NAME"
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "Newer source exists; keeping this run's tested APK as an artifact only."
+            exit 0
+          fi
           mkdir -p releases
           cp build/app/outputs/flutter-apk/app-release.apk releases/terrastep-milestone30-arm64.apk
           sha256sum releases/terrastep-milestone30-arm64.apk > releases/SHA256SUMS
