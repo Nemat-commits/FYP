@@ -133,6 +133,7 @@ class MainActivity : FlutterActivity() {
                             val tracking = svc?.buildTelemetryPayload()?.get("status")
                             check(tracking !in listOf("RECORDING", "PAUSED") || nextOwner == currentOwner()) { "Finish your walk before changing accounts." }
                             com.terrastep.fyp.security.SessionVault(this).write(value)
+                            com.terrastep.fyp.sync.OutboxWorker.enqueue(this, nextOwner)
                             result.success(null)
                         } catch (_: Exception) { result.error("VAULT", "Could not securely save session", null) }
                     }

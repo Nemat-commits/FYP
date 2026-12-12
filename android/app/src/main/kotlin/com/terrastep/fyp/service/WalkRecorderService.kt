@@ -92,6 +92,10 @@ class WalkRecorderService : Service() {
             } catch (_: Exception) {
                 recoveryWarning = "Some saved records could not be restored. Originals retained; check free storage and reopen the app."
             } finally { recovering = false }
+            try {
+                val owner = com.terrastep.fyp.security.SessionVault(this@WalkRecorderService).read()?.let { org.json.JSONObject(it).optJSONObject("user")?.optString("id") }
+                com.terrastep.fyp.sync.OutboxWorker.enqueue(this@WalkRecorderService, owner)
+            } catch (_: Exception) { /* Pending records remain in Room for foreground sync. */ }
         }
 
         stepManager = StepCounterManager(this) { steps, _, cadence ->
@@ -271,6 +275,7 @@ class WalkRecorderService : Service() {
             val gpxFile = GpxFileWriter.writeSessionGpx(this@WalkRecorderService, completedEntity, points)
             val finalEntity = completedEntity.copy(gpxFilePath = gpxFile.absolutePath)
             db.walkDao().upsertSession(finalEntity)
+            com.terrastep.fyp.sync.OutboxWorker.enqueue(this@WalkRecorderService, finalEntity.ownerId)
             mapOf(
                 "sessionId" to finalEntity.sessionId,
                 "title" to finalEntity.title,
