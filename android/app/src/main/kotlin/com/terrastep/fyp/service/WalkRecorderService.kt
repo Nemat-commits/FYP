@@ -58,6 +58,7 @@ class WalkRecorderService : Service() {
 
     private var lastNotificationMs = 0L
     private var lastNotificationState = ""
+    private var lastMotionMs = 0L
     private var tickerJob: Job? = null
     @Volatile private var recovering = true
     @Volatile private var recoveryWarning: String? = null
@@ -113,6 +114,7 @@ class WalkRecorderService : Service() {
     }
 
     fun startLocationPreview(): Map<String, Any?> {
+        if (status != "RECORDING") locationManager.setStationary(false)
         locationManager.startTracking()
         return buildTelemetryPayload()
     }
@@ -425,7 +427,14 @@ class WalkRecorderService : Service() {
         tickerJob?.cancel()
         tickerJob = serviceScope.launch(Dispatchers.Main) {
             var ticks = 0
+            lastMotionMs = SystemClock.elapsedRealtime()
             while (isActive && (status == "RECORDING" || status == "PAUSED")) {
+                if (status == "RECORDING") {
+                    val now = SystemClock.elapsedRealtime()
+                    if (stepManager.hasRecentStepActivity()) lastMotionMs = now
+                    locationManager.setStationary(com.terrastep.fyp.sensors.TrackingCadence.stationary(
+                        stepManager.hasStepCounterHardware() || stepManager.hasStepDetectorHardware(), now-lastMotionMs))
+                }
                 broadcastTelemetry()
                 if (ticks++ % 10 == 0) persistSessionCheckpoint()
                 delay(1000L)
