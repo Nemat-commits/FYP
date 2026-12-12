@@ -370,3 +370,12 @@ Relevant sources:
 Google sign-in is **working according to the owner**. The backend's second-pass security, isolation, publication-boundary and ten negative-evidence cases passed. SQL assertion reliability was improved. The requested detailed record now separates agent changes, owner actions, historical evidence, fresh executions and unverified claims.
 
 This is not a complete acceptance sign-off. Explicit account linking, robust OAuth failure UX, SMTP delivery, current-build physical GPS/offline/reconnect behavior, full accessibility/visual traversal and locally reviewed safe cells still need the follow-ups above. Preserve that distinction in any demonstration, report or release notes.
+
+
+## Audit-remediation follow-up — 14 November 2026
+
+See `docs/AUDIT_REMEDIATION.md` for the consolidated evidence and remaining limitations. Live backend now includes privacy/referee review 015, corrected league read model 016 and exact-boundary season finalization 017. Live rollback privacy, league metadata and late-finalization/replay checks passed. No reviewed pilot cells were enabled and no synthetic fixtures remain.
+
+Backend CI **48921568628** passed complete migration replay, SQL regressions and actual independent-connection referee races. Android CI **48921568507** passed analysis, widgets, ARM64 compilation and native tests; APK source **4cb3919f5fdf0e51911c6b3d27d109eb77d1b54f**, published **0357b3d**. SHA256 checked locally. No device acceptance is claimed. SMTP delivery, production signing, verified HTTPS App Links, attestation and physical accuracy/battery tests remain unresolved.
+
+**Migration history caution:** live migrations were connector-named and the corrected league read model used two live changes. Reconcile recorded history before future CLI `db push`; do not reset the database or replay the historical obsolete-data deletion.

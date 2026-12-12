@@ -20,11 +20,13 @@ This is an implementation/evidence ledger, not pilot acceptance or a store-readi
 - Backend run **48921155955** (b097da7): passed, including league metadata regression.
 - Android run **48920672853**: Dart analysis, widget tests, ARM64 release compilation and native GPS/GPX/auth tests passed. Its overall failure was the final branch-publication step, **not** compilation. This run predates native outbox and adaptive cadence changes.
 - Live privacy migration 015 and corrected league read model deployed; rollback-only privacy/league checks passed. Test fixtures were not retained. Live migration history contains two named league changes corresponding to corrected repository 016: reconcile history before a future CLI db push, never reset.
-- Later Android changes require their own successful CI result; consult `releases/build-info.json` for the APK's actual source, not the source tree HEAD. Do not assume the checked-in APK includes these changes.
+- Final Android run **48921568507**, source **4cb3919f5fdf0e51911c6b3d27d109eb77d1b54f**: **PASS** Dart analysis, widget tests, ARM64 release compilation, native tests and APK publication. Backend run **48921568628** for the same source: **PASS** complete ordered migrations, SQL suites (including exact season finalization) and concurrent referee/replay.
+- Migration 017 (`exact_season_finalization`) deployed live after CI passed; rollback-only late-finalization/replay test passed. No synthetic records/cells retained.
+- Replacement APK published in **0357b3d**; `releases/build-info.json` records its actual source. SHA256 verified locally against `releases/SHA256SUMS`; size **91,563,020 bytes**. This is build/test evidence, not physical acceptance.
 
 ## Outstanding acceptance / deliberately not claimed
 
-1. Latest-source APK + native tests must pass. Notification Finish/offline/reboot/relogin and account isolation need emulator/device lifecycle tests; no physical acceptance evidence exists.
+1. Latest-source APK and native tests passed as recorded above. Notification Finish/offline/reboot/relogin and account isolation need emulator/device lifecycle tests; no physical acceptance evidence exists.
 2. Real walking, seated drift, sensorless behavior, battery consumption, OEM process killing, API 26 document picker, font scaling/RTL and accessibility review remain unmeasured. Existing old-APK walks do not validate these fixes.
 3. Private Room/GPX originals rely on Android app sandbox/device encryption, not application-layer database encryption. Export cache expiry is startup-based, not guaranteed background deletion. SAF activity-result restoration after process death remains a limitation.
 4. Release still needs owner-controlled production signing; no signing credentials were requested or invented. Verified HTTPS App Links require an owner-controlled domain/assetlinks deployment. SMTP verification/recovery delivery remains unresolved. Google login was owner-confirmed, not a substitute for email recovery acceptance.
