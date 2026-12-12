@@ -105,17 +105,27 @@ class MainActivity : FlutterActivity() {
                             result.success(challenge)
                         } catch (_: Exception) { result.error("OAUTH", "Could not secure Google sign-in", null) }
                     }
-                    "readGoogleAuth" -> result.success(com.terrastep.fyp.security.SessionVault(this, "oauth_pending").read())
+                    "readGoogleAuth" -> {
+                        try { result.success(com.terrastep.fyp.security.SessionVault(this, "oauth_pending").read()) }
+                        catch (e: Exception) { result.error("VAULT", e.message, null) }
+                    }
                     "clearGoogleAuth" -> { com.terrastep.fyp.security.SessionVault(this, "oauth_pending").write(null); result.success(null) }
                     "openGoogleAuth" -> {
                         try {
                             val uri = android.net.Uri.parse(call.argument<String>("url") ?: "")
-                            require(uri.scheme == "https" && uri.host == "iaoqwxcyjkpvpqwoszih.supabase.co" && uri.path?.startsWith("/auth/v1/") == true)
+                            require(com.terrastep.fyp.security.AuthBrowserPolicy.permits(uri.toString()))
                             startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
                             result.success(null)
                         } catch (_: Exception) { result.error("OAUTH", "Could not open a browser for Google sign-in", null) }
                     }
-                    "readAuthSession" -> result.success(com.terrastep.fyp.security.SessionVault(this).read())
+                    "readAuthSession" -> {
+                        try { result.success(com.terrastep.fyp.security.SessionVault(this).read()) }
+                        catch (e: Exception) { result.error("VAULT", e.message, null) }
+                    }
+                    "assertAccountChangeAllowed" -> {
+                        if (svc?.buildTelemetryPayload()?.get("status") in listOf("RECORDING", "PAUSED", "SAVING")) result.error("ACTIVE_WALK", "Finish the current walk before changing accounts.", null)
+                        else result.success(null)
+                    }
                     "writeAuthSession" -> {
                         try {
                             val value = call.argument<String>("value")

@@ -56,6 +56,7 @@ class CloudService extends ChangeNotifier {
     on MissingPluginException { /* Not running on Android. */ }
   }
   Future<String> _prepareAuth(String purpose, {String? owner}) async {
+    if (owner == null) await _vault.invokeMethod('assertAccountChangeAllowed');
     authError = null;
     final challenge = await _vault.invokeMethod<String>('prepareGoogleAuth', {'owner': owner, 'purpose': purpose});
     if (challenge == null) throw const CloudException('Could not prepare secure sign-in.');
@@ -215,6 +216,7 @@ class CloudService extends ChangeNotifier {
   }
 
   Future<String> authenticate(String email, String password, {bool create = false}) async {
+    await _vault.invokeMethod('assertAccountChangeAllowed');
     final challenge = create ? await _prepareAuth('signup') : null;
     final data = await _http('POST', create ? '/auth/v1/signup?redirect_to=io.terrastep.app%3A%2F%2Flogin-callback%2F' : '/auth/v1/token?grant_type=password',
         authenticated: false, body: {'email': email.trim(), 'password': password, if (challenge != null) 'code_challenge': challenge, if (challenge != null) 'code_challenge_method': 's256'});
@@ -249,6 +251,7 @@ class CloudService extends ChangeNotifier {
   }
   Future<void> signOut() async {
     if (syncing) throw const CloudException('Please wait for sync to finish.');
+    await _vault.invokeMethod('assertAccountChangeAllowed');
     try { await _http('POST', '/auth/v1/logout'); } catch (_) { /* Always allow local sign-out. */ }
     await _vault.invokeMethod('clearGoogleAuth');
     await _vault.invokeMethod('writeAuthSession', {'value': null});
