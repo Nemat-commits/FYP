@@ -1,0 +1,49 @@
+name: Backend regression tests
+on:
+  push:
+    branches: ['arena/**']
+    paths: ['supabase/**', 'scripts/test_referee_concurrency.py', '.github/workflows/backend-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:15-3.4
+        env:
+          POSTGRES_PASSWORD: isolated-ci-only
+          POSTGRES_DB: terrastep_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d terrastep_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: isolated-ci-only
+      PGDATABASE: terrastep_test
+      TERRASTEP_ISOLATED_TEST_DB: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated Auth and cron contracts
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/ci_bootstrap.sql
+      - name: Apply complete ordered migration chain
+        run: |
+          for file in supabase/migrations/*.sql; do
+            echo "Applying $file"
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Execute security, scoring and privacy regressions
+        run: |
+          for file in supabase/tests/*.sql; do
+            if [[ "$file" == *ci_bootstrap.sql ]]; then continue; fi
+            echo "Testing $file"
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Install isolated concurrency test driver
+        run: python3 -m pip install 'psycopg[binary]==3.2.3'
+      - name: Concurrent referee submissions and replay
+        run: python3 scripts/test_referee_concurrency.py
