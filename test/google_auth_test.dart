@@ -59,6 +59,18 @@ void main() {
     expect(calls.where((c) => c == 'readGoogleAuth').length, 1);
     expect(calls, isNot(contains('writeAuthSession')));
   });
+  test('recovery refuses account changes before contacting Auth during a walk', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'assertAccountChangeAllowed') {
+        throw PlatformException(code: 'WALK_ACTIVE', message: 'Finish the walk first.');
+      }
+      return null;
+    });
+    await expectLater(CloudService.instance.confirmRecovery('walker@example.invalid', '123456', 'new-password'), throwsA(isA<PlatformException>()));
+    expect(calls, ['assertAccountChangeAllowed']);
+    expect(CloudService.instance.signedIn, isFalse);
+  });
   testWidgets('password visibility can be changed without losing text', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AccountScreen()));
     await tester.enterText(find.byType(TextFormField).last,'sample-password');

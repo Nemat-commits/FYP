@@ -23,7 +23,7 @@ object GpxFileWriter {
         val gpxDir = if (privacyCopy) File(context.cacheDir, "exports") else File(context.filesDir, "gpx/${session.ownerId ?: "guest"}")
         if (!gpxDir.exists()) gpxDir.mkdirs()
 
-        val shortId = session.sessionId.take(8)
+        val shortId = session.sessionId.filter { it.isLetterOrDigit() || it == '-' }.take(64)
         val ts = fileTimestampFormat.format(Date(session.startTimeUtcMs))
         val outFile = File(gpxDir, if (privacyCopy) "terrastep_trimmed_${shortId}.gpx" else "terrastep_${ts}_${shortId}.gpx")
 
