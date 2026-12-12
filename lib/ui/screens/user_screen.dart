@@ -142,7 +142,7 @@ class _UserScreenState extends State<UserScreen> {
         children: [
           AnimatedBuilder(animation: CloudService.instance,builder: (_, __) {
             final name = CloudService.instance.signedIn ? (CloudService.instance.profile?['nickname'] as String? ?? 'Walker') : _name;
-            return Card(child: ListTile(leading: CircleAvatar(backgroundColor:avatarColor(CloudService.instance.profile?['avatar'] as String?),foregroundColor:Colors.white,child: Text(name.substring(0,1).toUpperCase())),
+            return Card(child: ListTile(leading: CircleAvatar(backgroundColor:avatarColor(CloudService.instance.profile?['avatar'] as String?),foregroundColor:Colors.white,child: Text(name.trim().isEmpty ? 'W' : name.characters.first.toUpperCase())),
               title: Text(name,style: const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
               trailing: IconButton(tooltip:'Edit name',icon:const Icon(Icons.edit_outlined),onPressed:_editName)));
           }),

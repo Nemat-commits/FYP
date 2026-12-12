@@ -283,7 +283,15 @@ class CloudService extends ChangeNotifier {
     if (owner != null && owner != uid) throw const CloudException('This walk belongs to another account.');
     if (!await prefs.setString(key, uid)) throw const CloudException('Could not save sync ownership.');
     if (ranked) {
-      try { await rpc('begin_ranked_walk', {'p_client_id': id}); }
+      try {
+        final ticket = Map<String,dynamic>.from(await rpc('begin_ranked_walk', {'p_client_id': id}) as Map);
+        await prefs.setString('walk_ticket_$id', jsonEncode(ticket));
+        final issued = DateTime.tryParse(ticket['issued_at']?.toString() ?? '');
+        if (issued != null && DateTime.now().toUtc().difference(issued).inSeconds.abs() > 120) {
+          syncError = 'Walk recording started. Your phone clock differs from the server: enable automatic date/time. Ranked credit may be rejected.';
+          notifyListeners();
+        }
+      }
       catch (_) { syncError = 'Started privately. No server ticket: this walk cannot earn ranked territory.'; notifyListeners(); }
     }
   }

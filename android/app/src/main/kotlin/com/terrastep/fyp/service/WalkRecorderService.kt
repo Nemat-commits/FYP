@@ -451,7 +451,7 @@ class WalkRecorderService : Service() {
     }
 
     fun buildTelemetryPayload(includeRoute: Boolean = true): Map<String, Any?> {
-        val routeVersion = "$currentSessionId:${activePolylines.size}:${activePolylines.sumOf { it.size }}"
+        val routeVersion = if (status == "IDLE") "idle" else "$currentSessionId:${activePolylines.size}:${activePolylines.sumOf { it.size }}"
         val routeChanged = includeRoute || routeVersion != lastRouteSent
         if (routeChanged) lastRouteSent = routeVersion
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -483,7 +483,7 @@ class WalkRecorderService : Service() {
             "routeVersion" to routeVersion,
             "hasStepSensor" to (stepManager.hasStepCounterHardware() || stepManager.hasStepDetectorHardware())
         ).toMutableMap().apply {
-            if (routeChanged) put("polylines", activePolylines.map { segment -> segment.map { point -> point.toList() } })
+            if (routeChanged) put("polylines", if (status == "IDLE") emptyList<List<List<Double>>>() else activePolylines.map { segment -> segment.map { point -> point.toList() } })
         }
     }
 

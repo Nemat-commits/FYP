@@ -286,7 +286,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       if (mounted) await showModalBottomSheet<void>(context: context, builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(24),child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children: [
         Text('Walk saved',style: Theme.of(ctx).textTheme.headlineMedium),
         const SizedBox(height:12),
-        Text('${((summary['distanceMeters'] as num? ?? _telemetry['distanceMeters'] as num? ?? 0)/1000).toStringAsFixed(2)} km · ${summary['steps'] ?? _telemetry['steps'] ?? 0} steps'),
+        Text('${((summary['totalDistanceMeters'] as num? ?? _telemetry['distanceMeters'] as num? ?? 0)/1000).toStringAsFixed(2)} km · ${summary['totalSteps'] ?? _telemetry['steps'] ?? 0} steps'),
         const SizedBox(height:8),const Text('Your original is on this phone. Ranked results are pending until the server returns a decision.'),
         const SizedBox(height:16),FilledButton(onPressed: () { Navigator.pop(ctx); Navigator.push(context,MaterialPageRoute<void>(builder: (_) => const GpxHistoryScreen())); },child: const Text('View activity & GPX options')),
       ]))));
@@ -355,7 +355,7 @@ class _MetricTile extends StatelessWidget {
   final IconData icon;
   const _MetricTile({required this.label,required this.value,required this.icon});
   @override Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start,mainAxisSize: MainAxisSize.min,children: [
-    Text(label,style: TextStyle(fontSize: 12,letterSpacing: .6,color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:14),const SizedBox(width:4),Text(label,style: TextStyle(fontSize: 12,letterSpacing: .6,color: Theme.of(context).colorScheme.onSurfaceVariant))]),
     const SizedBox(height: 4),Text(value,style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
   ]);
 }
