@@ -11,8 +11,11 @@ import '../../services/cloud_service.dart';
 import '../../services/native_tracker_bridge.dart';
 
 class LiveMapScreen extends StatefulWidget {
-  const LiveMapScreen({super.key, this.active = true});
+  const LiveMapScreen({super.key, this.active = true, this.mapOverride});
   final bool active;
+  /// Replaces only the platform map in widget tests; recorder/UI remain real.
+  @visibleForTesting
+  final Widget? mapOverride;
 
   @override
   State<LiveMapScreen> createState() => _LiveMapScreenState();
@@ -37,7 +40,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
   };
 
   bool _resumed = true;
-  String? _renderedRoute, _cameraFix;
+  String? _renderedRoute, _cameraFix, _renderedPosition;
   bool _followUser = true;
   bool _is3DPitch = false;
   String _currentStyle = MapboxStyles.OUTDOORS;
@@ -56,7 +59,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _armStyleDeadline();
+    if (widget.mapOverride == null) { _armStyleDeadline(); } else { _styleLoading = false; }
     _sub = NativeTrackerBridge.telemetryStream.listen((data) {
       if (!mounted) return;
       setState(() => _telemetry = {..._telemetry, ...data});
@@ -193,7 +196,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     if (map == null) return;
     final generation = ++_styleGeneration;
     _layersInitialized = false;
-    _renderedRoute = null; _cameraFix = null;
+    _renderedRoute = null; _cameraFix = null; _renderedPosition = null;
 
     try {
       await map.style.addSource(
@@ -346,6 +349,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     } catch (_) {}
     }
 
+    final positionVersion = '${data['hasLocationFix']}:${data['longitude']}:${data['latitude']}';
+    if (_renderedPosition != positionVersion) {
     if (data['hasLocationFix'] == true) {
       await map.style.setStyleSourceProperty('current-position', 'data', jsonEncode({
         'type': 'FeatureCollection', 'features': [{
@@ -357,6 +362,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       await map.style.setStyleSourceProperty('current-position', 'data', jsonEncode({
         'type': 'FeatureCollection', 'features': [],
       }));
+    }
+    _renderedPosition = positionVersion;
     }
     final fix = '${data['latitude']}:${data['longitude']}:$_is3DPitch';
     if (_followUser && data['hasLocationFix'] == true && _cameraFix != fix) {
@@ -449,7 +456,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     return Scaffold(body: LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth > 650 && box.maxWidth > box.maxHeight;
       return Stack(children: [
-        RepaintBoundary(child: MapWidget(key: const ValueKey('terrastep_mapbox_map'), styleUri: _currentStyle,
+        widget.mapOverride ?? RepaintBoundary(child: MapWidget(key: const ValueKey('terrastep_mapbox_map'), styleUri: MapboxStyles.OUTDOORS,
           cameraOptions: CameraOptions(center: Point(coordinates: Position(AppConfig.abbottabadLon, AppConfig.abbottabadLat)), zoom: 15.5),
           onMapCreated: (map) async { await _onMapCreated(map); if (mounted) setState(() {}); },
           onStyleLoadedListener: _onStyleLoaded,
