@@ -19,7 +19,7 @@ Public ownership and territory styling use snapshots delayed **at least 30 minut
 ## Install / run
 **[Download latest Android APK](https://github.com/Nemat-commits/FYP/releases/latest/download/terrastep-latest-arm64.apk)** · [Latest release details](https://github.com/Nemat-commits/FYP/releases/latest)
 
-**Android validation for the current APK:** [successful run 48921568507](https://github.com/Nemat-commits/FYP/actions/runs/48921568507).
+**Android validation for the current APK:** see its exact source commit and successful validation run in the [Latest release notes](https://github.com/Nemat-commits/FYP/releases/latest) and attached `build-info.json`.
 
 The current evaluation APK is in [`releases/`](releases/README.md). Its historical filename is retained to avoid duplicate large binaries. Check `build-info.json`, `SHA256SUMS` and the linked successful workflow before distributing it; the GitHub **Latest release** is refreshed automatically after successful Android builds. Older releases remain historical.
 

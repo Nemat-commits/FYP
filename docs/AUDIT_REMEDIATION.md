@@ -35,3 +35,16 @@ This is an implementation/evidence ledger, not pilot acceptance or a store-readi
 7. Historical string-patch migrations are retained for ordered replay compatibility; they were not rewritten destructively. Complete replay is tested in backend CI with minimal auth/cron contracts, not a full provider emulator.
 
 Do not repeat the historical obsolete-data reset. Do not publish a replacement APK based only on Dart parsing or selected tests.
+
+
+## Walking-screen interaction follow-up
+
+Source `76d7ba19fce8a5398c199be7e7ef798b55f5e56d`, Android CI **49213088845**: analysis, all widget tests, ARM64 compilation, native tests, branch APK publication and Latest release refresh **passed**. APK checksum verified locally after publication.
+
+- Local Start no longer waits for the ranked-ticket network request; native recording response updates the controls immediately. Permission rationale is shown only when recording permissions are missing.
+- Tilt changes the current camera viewport without requiring a location fix. Locate has in-flight feedback. Style loading has feedback/retry timeout, and style changes no longer request the same load through both the widget and controller.
+- Hex opens a local territory sheet immediately, with visibility control, refresh, guest/no-published-cell/offline states. Territory reads still require the server; map tiles/styles require Mapbox connectivity or cached data. No fake cells were enabled to make the button look functional.
+- Map work is serialized/coalesced and unchanged position data is not re-sent on every timer tick.
+- New walking dashboard uses responsive metrics/actions, opaque map controls rather than live backdrop blur, selected states, 48dp controls, and 160–220ms interaction transitions that respect reduced motion. Narrow/landscape and large-text dashboard tests pass.
+- User-requested removal: no explanatory note under Start, no Finish confirmation or post-save sheet. Finish saves immediately; real errors remain visible. This supersedes the earlier finish-confirmation/summary design entry.
+- Actual widget-handler tests cover the hex guest state and direct native Finish call. The platform map itself is replaced only in these widget tests; device Mapbox/GPS interaction and physical accuracy remain unverified.
