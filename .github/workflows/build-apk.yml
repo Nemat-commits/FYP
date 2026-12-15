@@ -6,6 +6,10 @@ on:
       - "arena/**"
   workflow_dispatch:
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -54,9 +58,9 @@ jobs:
           result=$?
           cat analyze-output.log
           if [ "$result" -ne 0 ]; then
-            while IFS= read -r line; do
+            grep -E 'error •|error -|Error:' analyze-output.log | head -10 | while IFS= read -r line; do
               echo "::error::${line//%/%25}"
-            done < analyze-output.log
+            done
           fi
           exit "$result"
 
@@ -87,7 +91,8 @@ jobs:
             python3 - <<'PY'
           from pathlib import Path
           lines = Path('build-output.log').read_text(errors='replace').splitlines()
-          for line in lines[-100:]:
+          errors = [line for line in lines if line.lstrip().startswith(('e:', 'error:', 'Error:', '* What went wrong:', '> '))]
+          for line in (errors or lines[-10:])[:10]:
               if line.strip():
                   escaped = line.replace('%', '%25').replace('\r', '%0D')
                   print(f'::error::{escaped}')
@@ -106,7 +111,14 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Publish installable APK to branch
+        id: publish_apk
         run: |
+          # An older successful build must never overwrite a newer source tree.
+          git fetch origin "$GITHUB_REF_NAME"
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "Newer source exists; keeping this run's tested APK as an artifact only."
+            exit 0
+          fi
           mkdir -p releases
           cp build/app/outputs/flutter-apk/app-release.apk releases/terrastep-milestone30-arm64.apk
           sha256sum releases/terrastep-milestone30-arm64.apk > releases/SHA256SUMS
@@ -128,3 +140,10 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Publish installable Terrastep ARM64 APK [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      - name: Refresh GitHub Latest release
+        if: steps.publish_apk.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_apk_release.sh

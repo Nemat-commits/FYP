@@ -50,6 +50,9 @@ class NativeTrackerBridge {
     return Map<String, dynamic>.from(res as Map);
   }
 
+  static Future<String> prepareShareGpx(String sessionId, {bool trimmed = true, List<dynamic> zones = const []}) async =>
+    (await _methods.invokeMethod<String>('prepareShareGpx', {'sessionId': sessionId, 'trimmed': trimmed, 'zones': zones}))!;
+
   static Future<String> exportToDownloads(String sessionId) async {
     final res = await _methods.invokeMethod('exportToDownloads', {'sessionId': sessionId});
     return res as String;

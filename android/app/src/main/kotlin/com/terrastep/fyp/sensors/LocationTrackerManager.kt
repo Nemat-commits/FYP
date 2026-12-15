@@ -23,6 +23,12 @@ class LocationTrackerManager(
     private val fusedClient = LocationServices.getFusedLocationProviderClient(context)
     private val system = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val handler = Handler(Looper.getMainLooper())
+    private var stationary = false
+    fun setStationary(value: Boolean) {
+        if (stationary == value) return
+        stationary = value
+        if (feed != "STOPPED") { stopTracking(); startTracking() }
+    }
     private var feed = "STOPPED"
     private var generation = 0
     private var lastFixMs = 0L
@@ -49,7 +55,7 @@ class LocationTrackerManager(
     private val watchdog = object : Runnable {
         override fun run() {
             if (feed != "FUSED") return
-            if (SystemClock.elapsedRealtime() - lastFixMs >= 12000L) activateGps()
+            if (SystemClock.elapsedRealtime() - lastFixMs >= TrackingCadence.staleFeedMs(stationary)) activateGps()
             else handler.postDelayed(this, 3000L)
         }
     }
@@ -65,7 +71,7 @@ class LocationTrackerManager(
                 return
             }
             onStatus(if (system.isProviderEnabled(LocationManager.GPS_PROVIDER)) "GPS_FALLBACK" else "DISABLED")
-            system.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, listener, Looper.getMainLooper())
+            system.requestLocationUpdates(LocationManager.GPS_PROVIDER, TrackingCadence.intervalMs(stationary), 0f, listener, Looper.getMainLooper())
         } catch (_: SecurityException) { onStatus("PERMISSION_REQUIRED") }
           catch (_: Exception) { onStatus("UNAVAILABLE") }
     }
@@ -82,15 +88,15 @@ class LocationTrackerManager(
         feed = "FUSED"
         lastFixMs = SystemClock.elapsedRealtime()
         onStatus(if (system.isProviderEnabled(LocationManager.GPS_PROVIDER) || system.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) "WAITING" else "DISABLED")
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2500L)
-            .setMinUpdateIntervalMillis(1000L)
+        val request = LocationRequest.Builder(if (stationary) Priority.PRIORITY_BALANCED_POWER_ACCURACY else Priority.PRIORITY_HIGH_ACCURACY, TrackingCadence.intervalMs(stationary))
+            .setMinUpdateIntervalMillis(if (stationary) 20000L else 3000L)
             .setMinUpdateDistanceMeters(0f)
             .setWaitForAccurateLocation(false)
             .build()
         try {
             fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
                 .addOnFailureListener { if (generation == requestGeneration) activateGps() }
-            handler.postDelayed(watchdog, 12000L)
+            handler.postDelayed(watchdog, TrackingCadence.staleFeedMs(stationary))
         } catch (_: SecurityException) {
             stopTracking()
             onStatus("PERMISSION_REQUIRED")

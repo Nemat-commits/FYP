@@ -15,7 +15,7 @@ begin
  into points from generate_series(0,18) i;
  perform set_config('request.jwt.claim.sub',u::text,true);
  receipt:=public.verify_walk(sid,points);
- if receipt->>'status'<>'verified' or (receipt->>'awarded_cells')::integer<>1 then raise exception 'Expected verified, got %',receipt; end if;
+ if receipt->>'status' is distinct from 'verified' or (receipt->>'awarded_cells')::integer is distinct from 1 then raise exception 'Expected verified, got %',receipt; end if;
  if not exists(select 1 from public.cell_owners where owner_id=u and cell_id='89fffffffffffff') then raise exception 'Neutral capture failed'; end if;
  select count(*) into count_before from public.contributions where user_id=u;
  perform public.verify_walk(sid,points);

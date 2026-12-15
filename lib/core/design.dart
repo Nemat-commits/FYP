@@ -21,11 +21,11 @@ class AppAppearance {
     return ThemeData(useMaterial3: true, fontFamily: 'Roboto', brightness: brightness, colorScheme: scheme,
       scaffoldBackgroundColor: dark ? const Color(0xFF101412) : const Color(0xFFF4F5F2),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0, centerTitle: false),
-      navigationBarTheme: NavigationBarThemeData(backgroundColor: scheme.surface, indicatorColor: scheme.primary.withOpacity(.18)),
+      navigationBarTheme: NavigationBarThemeData(backgroundColor: scheme.surface, height: 72, labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12,fontWeight: FontWeight.w600)), indicatorColor: scheme.primary.withOpacity(.12)),
       inputDecorationTheme: InputDecorationTheme(filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(48,52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)))),
-      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(48,52))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(48,52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
       iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48,48))),
       cardTheme: CardTheme(elevation: 0, color: scheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant.withOpacity(.5)))),
@@ -39,7 +39,8 @@ class AppAppearance {
 class GlassPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  const GlassPanel({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+  final bool frosted;
+  const GlassPanel({super.key, required this.child, this.padding = const EdgeInsets.all(20), this.frosted = false});
   @override Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final reduced = MediaQuery.of(context).disableAnimations;
@@ -49,7 +50,7 @@ class GlassPanel extends StatelessWidget {
       borderRadius: BorderRadius.circular(18), border: Border.all(color: scheme.outlineVariant.withOpacity(.55)),
       boxShadow: const [BoxShadow(color: Color(0x18000000), blurRadius: 12,offset: Offset(0,4))]),
       child: Padding(padding: padding,child: child));
-    return ClipRRect(borderRadius: BorderRadius.circular(18),child: reduced ? content :
+    return ClipRRect(borderRadius: BorderRadius.circular(18),child: reduced || !frosted ? content :
       BackdropFilter(filter: ImageFilter.blur(sigmaX: 14,sigmaY: 14),child: content));
   }
 }

@@ -56,6 +56,9 @@ class WalkRecorderService : Service() {
     private var currentCadenceSpm: Double = 0.0
     private val activePolylines = mutableListOf<MutableList<List<Double>>>()
 
+    private var lastNotificationMs = 0L
+    private var lastNotificationState = ""
+    private var lastMotionMs = 0L
     private var tickerJob: Job? = null
     @Volatile private var recovering = true
     @Volatile private var recoveryWarning: String? = null
@@ -90,6 +93,10 @@ class WalkRecorderService : Service() {
             } catch (_: Exception) {
                 recoveryWarning = "Some saved records could not be restored. Originals retained; check free storage and reopen the app."
             } finally { recovering = false }
+            try {
+                val owner = com.terrastep.fyp.security.SessionVault(this@WalkRecorderService).read()?.let { org.json.JSONObject(it).optJSONObject("user")?.optString("id") }
+                com.terrastep.fyp.sync.OutboxWorker.enqueue(this@WalkRecorderService, owner)
+            } catch (_: Exception) { /* Pending records remain in Room for foreground sync. */ }
         }
 
         stepManager = StepCounterManager(this) { steps, _, cadence ->
@@ -107,6 +114,7 @@ class WalkRecorderService : Service() {
     }
 
     fun startLocationPreview(): Map<String, Any?> {
+        if (status != "RECORDING") locationManager.setStationary(false)
         locationManager.startTracking()
         return buildTelemetryPayload()
     }
@@ -269,6 +277,7 @@ class WalkRecorderService : Service() {
             val gpxFile = GpxFileWriter.writeSessionGpx(this@WalkRecorderService, completedEntity, points)
             val finalEntity = completedEntity.copy(gpxFilePath = gpxFile.absolutePath)
             db.walkDao().upsertSession(finalEntity)
+            com.terrastep.fyp.sync.OutboxWorker.enqueue(this@WalkRecorderService, finalEntity.ownerId)
             mapOf(
                 "sessionId" to finalEntity.sessionId,
                 "title" to finalEntity.title,
@@ -417,22 +426,34 @@ class WalkRecorderService : Service() {
     private fun startTicker() {
         tickerJob?.cancel()
         tickerJob = serviceScope.launch(Dispatchers.Main) {
+            var ticks = 0
+            lastMotionMs = SystemClock.elapsedRealtime()
             while (isActive && (status == "RECORDING" || status == "PAUSED")) {
+                if (status == "RECORDING") {
+                    val now = SystemClock.elapsedRealtime()
+                    if (stepManager.hasRecentStepActivity()) lastMotionMs = now
+                    locationManager.setStationary(com.terrastep.fyp.sensors.TrackingCadence.stationary(
+                        stepManager.hasStepCounterHardware() || stepManager.hasStepDetectorHardware(), now-lastMotionMs))
+                }
                 broadcastTelemetry()
-                persistSessionCheckpoint()
-                delay(10000L)
+                if (ticks++ % 10 == 0) persistSessionCheckpoint()
+                delay(1000L)
             }
         }
     }
 
+    private var lastRouteSent = ""
     private fun broadcastTelemetry() {
-        val payload = buildTelemetryPayload()
+        val payload = buildTelemetryPayload(false)
         Handler(Looper.getMainLooper()).post {
             telemetryListener?.invoke(payload)
         }
     }
 
-    fun buildTelemetryPayload(): Map<String, Any?> {
+    fun buildTelemetryPayload(includeRoute: Boolean = true): Map<String, Any?> {
+        val routeVersion = if (status == "IDLE") "idle" else "$currentSessionId:${activePolylines.size}:${activePolylines.sumOf { it.size }}"
+        val routeChanged = includeRoute || routeVersion != lastRouteSent
+        if (routeChanged) lastRouteSent = routeVersion
         val nowElapsed = SystemClock.elapsedRealtime()
         val movingMs = when (status) {
             "RECORDING" -> accumulatedMovingMsBeforePause + (nowElapsed - segmentStartElapsedMs).coerceAtLeast(0L)
@@ -443,7 +464,7 @@ class WalkRecorderService : Service() {
         val loc = lastRawLocation
         val fixAgeMs = loc?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 }
         val hasFix = loc != null && fixAgeMs != null && fixAgeMs in 0..15000
-        return mapOf(
+        return mapOf<String, Any?>(
             "sessionId" to currentSessionId,
             "recoveryWarning" to recoveryWarning,
             "status" to status,
@@ -459,9 +480,11 @@ class WalkRecorderService : Service() {
             "hasLocationFix" to hasFix,
             "gpsStatus" to (if (!hasFix && gpsStatus == "FIX") "WAITING" else gpsStatus),
             "accuracyMeters" to (loc?.accuracy?.toDouble() ?: 0.0),
-            "polylines" to activePolylines,
+            "routeVersion" to routeVersion,
             "hasStepSensor" to (stepManager.hasStepCounterHardware() || stepManager.hasStepDetectorHardware())
-        )
+        ).toMutableMap().apply {
+            if (routeChanged) put("polylines", if (status == "IDLE") emptyList<List<List<Double>>>() else activePolylines.map { segment -> segment.map { point -> point.toList() } })
+        }
     }
 
     private fun promoteToForeground() {
@@ -478,6 +501,9 @@ class WalkRecorderService : Service() {
     }
 
     private fun updateNotification(steps: Int, distanceM: Double) {
+        val now = SystemClock.elapsedRealtime()
+        if (lastNotificationState == status && now - lastNotificationMs < 5000L) return
+        lastNotificationMs = now; lastNotificationState = status
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIFICATION_ID, buildNotification(steps, distanceM))
     }

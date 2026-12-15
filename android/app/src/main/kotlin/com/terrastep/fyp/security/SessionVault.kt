@@ -38,6 +38,9 @@ class SessionVault(context: Context, namespace: String = "auth_vault") {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128,
                 Base64.decode(preferences.getString("iv", ""), Base64.NO_WRAP)))
             String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), Charsets.UTF_8)
-        } catch (_: Exception) { write(null); null }
+        } catch (e: Exception) {
+            // Transient Keystore failures must not erase the only saved session.
+            throw IllegalStateException("Secure account storage is temporarily unavailable. Unlock the phone and retry.", e)
+        }
     }
 }

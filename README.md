@@ -17,9 +17,11 @@ Postgres—not Flutter—assigns reviewed H3 polygons, validates timestamp/elaps
 Public ownership and territory styling use snapshots delayed **at least 30 minutes**. Exact routes/live opponent locations are never exposed by the public read RPCs. Raw evidence is not persisted in application tables. Infrastructure log retention is a separate Supabase operator responsibility.
 
 ## Install / run
-**Final Android validation:** [successful run 48829192280](https://github.com/Nemat-commits/FYP/actions/runs/48829192280).
+**[Download latest Android APK](https://github.com/Nemat-commits/FYP/releases/latest/download/terrastep-latest-arm64.apk)** · [Latest release details](https://github.com/Nemat-commits/FYP/releases/latest)
 
-The current evaluation APK is in [`releases/`](releases/README.md). Its historical filename is retained to avoid duplicate large binaries. Check `build-info.json`, `SHA256SUMS` and the linked successful workflow before distributing it; the older GitHub **v0.3.3 release is not this upgrade**.
+**Android validation for the current APK:** see its exact source commit and successful validation run in the [Latest release notes](https://github.com/Nemat-commits/FYP/releases/latest) and attached `build-info.json`.
+
+The current evaluation APK is in [`releases/`](releases/README.md). Its historical filename is retained to avoid duplicate large binaries. Check `build-info.json`, `SHA256SUMS` and the linked successful workflow before distributing it; the GitHub **Latest release** is refreshed automatically after successful Android builds. Older releases remain historical.
 
 Pinned toolchain: Flutter **3.27.4**, Java **17**, AGP 8.5.2/Kotlin 1.9.22/Gradle 8.7, Mapbox **2.8.0**, compile SDK 35, ARM64/min SDK 26. Do not upgrade the toolchain to work around an unrelated local Flutter selection.
 
@@ -42,3 +44,6 @@ The Terrasetp URL and **publishable** Supabase key are configured in `CloudServi
 4. Provide a real pilot support/privacy contact and review the privacy notice and store disclosures before inviting external users. There is no claim of perfect anti-cheat or production-scale hardening.
 
 See [implementation/verification status](docs/FULL_PRODUCT_PROGRESS.md), [operator runbook](docs/PILOT_OPERATIONS.md) and [historical milestone architecture](docs/TERRASTEP_IMPLEMENTATION.md). The Product and Technical Plan is the specification; its P1/P2 future features are not commercial-release claims.
+
+## Backend setup and second review
+See [Supabase setup, owner-guided Google configuration and second-pass test results](docs/SUPABASE_SETUP_AND_SECOND_REVIEW.md). Google sign-in is owner-confirmed working; explicit account-linking, SMTP delivery and the remaining field/security/UX checks are tracked separately.
