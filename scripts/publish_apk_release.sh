@@ -11,18 +11,21 @@ tag="v$version"
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 cp releases/terrastep-milestone30-arm64.apk "$staging/terrastep-latest-arm64.apk"
+cp "$staging/terrastep-latest-arm64.apk" "$staging/terrastep-v${version}-arm64.apk"
 cp releases/build-info.json "$staging/build-info.json"
-(cd "$staging" && sha256sum terrastep-latest-arm64.apk > SHA256SUMS)
+(cd "$staging" && sha256sum terrastep-latest-arm64.apk "terrastep-v${version}-arm64.apk" > SHA256SUMS)
 cat > "$staging/notes.md" <<EOF
 ## Terrastep $version — latest validated Android pilot
 
-Download **terrastep-latest-arm64.apk** below. ARM64 · Android 8.0/API 26+.
+Download **terrastep-v${version}-arm64.apk** below (the latest-named asset is an identical copy). ARM64 · Android 8.0/API 26+.
 
 Permanent latest APK link: https://github.com/$repo/releases/latest/download/terrastep-latest-arm64.apk
 
 - Start / League / Me; no Marketplace.
 - Account-isolated walks, email/Google accounts, privacy-trimmed GPX sharing.
 - Durable offline backup, adaptive tracking, privacy exclusions and league corrections.
+- Responsive walking dashboard, immediate territory controls, GPS-independent tilt and fewer redundant map updates.
+- Start no longer waits for the server ticket; removed the Start note and Finish pop-ups.
 
 **APK source:** $source
 **Android validation:** https://github.com/$repo/actions/runs/$run
@@ -34,5 +37,5 @@ EOF
 if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   gh release create "$tag" --repo "$repo" --target "$source" --draft --title "Terrastep v$version — Android pilot" --notes-file "$staging/notes.md"
 fi
-gh release upload "$tag" --repo "$repo" "$staging/terrastep-latest-arm64.apk" "$staging/SHA256SUMS" "$staging/build-info.json" --clobber
+gh release upload "$tag" --repo "$repo" "$staging/terrastep-latest-arm64.apk" "$staging/terrastep-v${version}-arm64.apk" "$staging/SHA256SUMS" "$staging/build-info.json" --clobber
 gh release edit "$tag" --repo "$repo" --draft=false --latest --title "Terrastep v$version — Android pilot" --notes-file "$staging/notes.md"

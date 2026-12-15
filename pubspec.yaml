@@ -1,7 +1,7 @@
 name: terrastep
 description: Private walking companion with server-verified territory and local leagues.
 publish_to: 'none'
-version: 0.4.0+40
+version: 0.4.1+41
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
