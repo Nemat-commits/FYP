@@ -1,7 +1,7 @@
 {
-  "version": "0.4.0+40",
-  "source_commit": "76d7ba19fce8a5398c199be7e7ef798b55f5e56d",
-  "validation_run": "49213088845",
+  "version": "0.4.1+41",
+  "source_commit": "b80b54ad984b3a99f03663069bedea8ec6d17436",
+  "validation_run": "49450617522",
   "flutter": "3.27.4",
   "java": 17,
   "architecture": "arm64",
