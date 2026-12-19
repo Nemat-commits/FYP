@@ -40,3 +40,7 @@ Bump Flutter version **and build code** for every distributed update. Android ve
 ## Acceptance not yet claimed
 
 Real network downloads on slow/interrupted connections, redirect behavior on phones, Android 8 and newer unknown-source settings, installer cancellation, low storage, process recreation, signature mismatch and a successful same-key update preserving Room/GPX need device/emulator acceptance. Unit/widget tests do not prove these. Automatic check is on app launch, not background polling while the app is closed.
+
+## Build evidence
+
+v0.4.4+44, source **8279736e81914c91c7530d4af6193bf48a86c6df**, CI **50444501084**: Dart analysis, widget tests (separate check/download/install actions, signature-error state), native update-policy/GPS tests, ARM64 release compilation and Latest release publication passed. APK checksum verified locally. Screenshot `docs/screenshots/app-updates.png` is Flutter-rendered, not a live download/installer screenshot. Current build metadata explicitly says **temporary-debug-key**: the organiser signing setup has not been performed. Script uses redirected stdin without an added newline when setting secrets; no key/password was uploaded by this session. Windows script execution and actual Android update acceptance remain unverified.
