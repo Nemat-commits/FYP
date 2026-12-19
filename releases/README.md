@@ -1,4 +1,4 @@
-# Terrastep Android pilot — v0.4.3+43
+# Terrastep Android pilot — v0.4.4+44
 
 `terrastep-milestone30-arm64.apk` is the **historically named output path**, now used for the upgraded pilot. It is not an assertion that the APK still has the old milestone scope. The current app has Start / League / Me and no Marketplace.
 

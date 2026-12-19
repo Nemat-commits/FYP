@@ -89,6 +89,22 @@ class MainActivity : FlutterActivity() {
         authChannel!!.setMethodCallHandler { call, result ->
                 val svc = WalkRecorderService.instance
                 when (call.method) {
+                    "checkAppUpdate", "prepareAppUpdate", "installAppUpdate" -> {
+                        lifecycleScope.launch {
+                            try {
+                                val updater = com.terrastep.fyp.updates.AppUpdater(this@MainActivity)
+                                if (call.method != "checkAppUpdate") {
+                                    check(svc?.buildTelemetryPayload()?.get("status") !in listOf("RECORDING", "PAUSED", "SAVING")) { "Finish and save your walk before updating." }
+                                }
+                                val response = when(call.method) {
+                                    "checkAppUpdate" -> withContext(Dispatchers.IO) { updater.check(call.argument<Boolean>("automatic") == true) }
+                                    "prepareAppUpdate" -> withContext(Dispatchers.IO) { updater.prepare() }
+                                    else -> updater.install()
+                                }
+                                result.success(response)
+                            } catch (e: Exception) { result.error("APP_UPDATE", e.message ?: "Could not update. Retry later.", null) }
+                        }
+                    }
                     "consumeAuthLink" -> {
                         val link = intent?.dataString
                         intent?.data = null

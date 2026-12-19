@@ -27,9 +27,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (System.getenv("TERRASTEP_KEYSTORE_PATH")) {
+            pilotRelease {
+                storeFile file(System.getenv("TERRASTEP_KEYSTORE_PATH"))
+                storePassword System.getenv("TERRASTEP_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("TERRASTEP_KEY_ALIAS")
+                keyPassword System.getenv("TERRASTEP_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = System.getenv("TERRASTEP_KEYSTORE_PATH") ? signingConfigs.pilotRelease : signingConfigs.debug
             minifyEnabled = false
             shrinkResources = false
         }

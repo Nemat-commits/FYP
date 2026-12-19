@@ -1,0 +1,42 @@
+# In-app Android updates
+
+## What the app does
+
+- A non-blocking launch check, at most once every six hours, reads the fixed repository's latest stable GitHub release and `build-info.json`. Offline errors/rate limits never prevent walking. Settings > App updates provides an explicit manual check at any time.
+- Checks do not contact Supabase or send walk/account/location data. GitHub receives normal network metadata such as IP and User-Agent. They do not download APKs automatically.
+- The user chooses **Download & verify APK**. The user then separately chooses **Open Android installer**. Android may first require “Allow from this source”; return to the app and press Open Android installer again. Android's final installation confirmation remains mandatory. This is not silent installation.
+- Native code uses fixed GitHub release paths, restricted HTTPS redirects, bounded download size/time and private cache storage. It checks SHA-256 against the release checksum and validates package ID, strictly greater build number and **matching APK signing certificate** before allowing installer handoff. It rechecks before installation. Downloaded checksums alone are not an independent trust root; package certificate matching is essential.
+- Recording/paused/saving walks block download and install operations. A downloaded APK is never installed behind the user's back. Android owns installer success/cancellation; opening the installer is not reported as successful installation.
+- This is a sideloaded pilot updater using REQUEST_INSTALL_PACKAGES. Play Store distribution needs a separately reviewed store-compliant update/signing setup.
+
+## One-time signing blocker
+
+Historical CI APKs were signed with ephemeral runner debug keys. They cannot be reliably updated in place by a newly signed APK. Do not uninstall the only copy of local walks to resolve this. Export originals and verify cloud GPX backups first.
+
+GitHub Actions secrets management is forbidden to this session's integration (HTTP 403). No key was generated, uploaded or committed by the agent. The organiser must configure a stable private key once. Workflow support is implemented, but **until these secrets are present the build remains temporary-debug-signed and seamless in-place updating is not guaranteed**:
+
+- TERRASTEP_ANDROID_KEYSTORE_BASE64
+- TERRASTEP_ANDROID_KEYSTORE_PASSWORD
+- TERRASTEP_ANDROID_KEY_ALIAS
+
+The build fails if a supplied key is incomplete/invalid instead of silently falling back. With no key supplied it emits a clear warning and labels build-info `temporary-debug-key`; with a supplied key it labels it `stable-pilot-key`. Keep the exact same key and alias for subsequent releases. Never publish a keystore as a release artifact.
+
+### Organiser: Windows PowerShell
+
+Requires Java 17 (JAVA_HOME or keytool on PATH), GitHub CLI (`gh`) and repository administration rights. Run `gh auth login` locally if necessary. Download/clone the current source, open PowerShell in that folder and paste:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\setup-android-signing.ps1"
+```
+
+The script creates/reuses `$HOME\Terrastep Signing Backup\terrastep-pilot.jks`, prompts locally for the password and uploads the three values directly to encrypted Actions secrets using your local GitHub session. It never asks for credentials in chat. Press Enter at keytool's key-password prompt so it matches the store password. Keep an encrypted/offline backup of that file and the password; do not regenerate it every build. Do not run the script against an existing differently named key without adapting the alias first.
+
+Then rebuild the latest branch from GitHub Actions. A first transition from an old debug key to this stable key will generally require a manual replacement after confirming backups. After installing that stable-key baseline, later higher-version stable-key builds can update in place and Android normally retains app data. This still needs actual update/device acceptance; never promise data retention after uninstall.
+
+## Versioning/release discipline
+
+Bump Flutter version **and build code** for every distributed update. Android version values derive from Flutter metadata. The updater compares the `+build` value to the installed native versionCode, not a release title/date. Equal/lower builds are not offered. Publish APK/checksum/metadata together through the validated build workflow. Mutable release asset races are caught by checksum or native version/signature checks; retry after publication completes.
+
+## Acceptance not yet claimed
+
+Real network downloads on slow/interrupted connections, redirect behavior on phones, Android 8 and newer unknown-source settings, installer cancellation, low storage, process recreation, signature mismatch and a successful same-key update preserving Room/GPX need device/emulator acceptance. Unit/widget tests do not prove these. Automatic check is on app launch, not background polling while the app is closed.

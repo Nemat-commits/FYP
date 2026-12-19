@@ -98,8 +98,22 @@ jobs:
       - name: Build ARM64 APK
         env:
           MAPBOX_ACCESS_TOKEN: ${{ secrets.MAPBOX_ACCESS_TOKEN }}
+          TERRASTEP_ANDROID_KEYSTORE_BASE64: ${{ secrets.TERRASTEP_ANDROID_KEYSTORE_BASE64 }}
+          TERRASTEP_KEYSTORE_PASSWORD: ${{ secrets.TERRASTEP_ANDROID_KEYSTORE_PASSWORD }}
+          TERRASTEP_KEY_ALIAS: ${{ secrets.TERRASTEP_ANDROID_KEY_ALIAS }}
         shell: bash
         run: |
+          set -euo pipefail
+          if [ -n "$TERRASTEP_ANDROID_KEYSTORE_BASE64" ]; then
+            test -n "$TERRASTEP_KEYSTORE_PASSWORD" && test -n "$TERRASTEP_KEY_ALIAS"
+            export TERRASTEP_KEYSTORE_PATH="$RUNNER_TEMP/terrastep-release.jks"
+            printf '%s' "$TERRASTEP_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$TERRASTEP_KEYSTORE_PATH"
+            chmod 600 "$TERRASTEP_KEYSTORE_PATH"
+            echo 'stable-pilot-key' > "$RUNNER_TEMP/terrastep-signing-mode"
+          else
+            echo '::warning::Stable signing is not configured. Debug-signed evaluation APKs may not update in place.'
+            echo 'temporary-debug-key' > "$RUNNER_TEMP/terrastep-signing-mode"
+          fi
           set +e
           flutter build apk --release --target-platform android-arm64 --dart-define=MAPBOX_ACCESS_TOKEN="$MAPBOX_ACCESS_TOKEN" > build-output.log 2>&1
           result=$?
@@ -146,6 +160,7 @@ jobs:
               'version': next(line.split(':', 1)[1].strip() for line in Path('pubspec.yaml').read_text().splitlines() if line.startswith('version:')), 'source_commit': os.environ['GITHUB_SHA'],
               'validation_run': os.environ['GITHUB_RUN_ID'],
               'flutter': '3.27.4', 'java': 17, 'architecture': 'arm64',
+              'signing': Path(os.environ['RUNNER_TEMP'] + '/terrastep-signing-mode').read_text().strip(),
               'ranked_activation': 'reviewed pilot cells required'
           }, indent=2) + '\n')
           PYINFO
