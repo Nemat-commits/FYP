@@ -109,7 +109,11 @@ class AppUpdater(private val activity: Activity) {
         check(release.code > code(installed())) { "You already have this build or a newer one" }
         val expected = UpdatePolicy.expectedChecksum(text(release.base + "SHA256SUMS"))
         apk.parentFile!!.mkdirs()
-        val temporary = File(apk.parentFile, "latest.part")
+        if(apk.exists() && prefs.getString("sha256",null) == expected) {
+            validate(apk,expected)
+            return mapOf("ready" to true)
+        }
+        val temporary = File(apk.parentFile, "latest-${java.util.UUID.randomUUID()}.part")
         try {
             download(release.base + "terrastep-latest-arm64.apk") { c ->
                 check(c.contentLengthLong <= 167772160L) { "APK exceeds update size limit" }
@@ -134,6 +138,8 @@ class AppUpdater(private val activity: Activity) {
     suspend fun install(): Map<String,Any?> {
         check(apk.exists()) { "Download the update first" }
         withContext(Dispatchers.IO) { validate(apk,prefs.getString("sha256",null) ?: error("Download the update again")) }
+        check(!activity.isFinishing && !activity.isDestroyed) { "Reopen App updates to install" }
+        check(com.terrastep.fyp.service.WalkRecorderService.instance?.buildTelemetryPayload()?.get("status") !in listOf("RECORDING", "PAUSED", "SAVING")) { "Finish and save your walk before updating." }
         if(Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
             activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
             return mapOf("permissionRequired" to true)
