@@ -23,6 +23,8 @@ Permanent latest APK link: https://github.com/$repo/releases/latest/download/ter
 - Start / League / Me; no Marketplace.
 - Account-isolated walks, email/Google accounts, privacy-trimmed GPX sharing.
 - Durable offline backup, adaptive tracking, privacy exclusions and league corrections.
+- Optional exact-route GPX backup and restore UI. Requires backend migration 018 to be deployed; enabling the switch alone is not proof of a completed backup.
+- Airier gradient walking dashboard, no top-left wordmark, and territory/points explanations.
 
 **APK source:** $source
 **Android validation:** https://github.com/$repo/actions/runs/$run
