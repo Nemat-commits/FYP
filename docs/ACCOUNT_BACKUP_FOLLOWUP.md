@@ -12,3 +12,9 @@
 Acceptance still needed: real two-device/reinstall GPX restoration, interrupted upload/retry, sign-out races, large files, original-route disclosure, provider login and physical Mapbox/GPS behavior. Never uninstall the only local originals before confirming backed-up XML opens from cloud history.
 
 Validation: Android CI **50434606087** passed analysis, widgets, native tests, ARM64 build and Latest release publication. Backend CI **50434544175** passed ordered migrations, SQL security suites (including GPX isolation) and referee concurrency tests. APK checksum verified after pulling bot publication. This is not two-device acceptance.
+
+## Sparse territory/cache follow-up
+
+Source 37819cb, Android run 50436349346 passed analysis, widgets (including sparse geometry/account cache tests), native tests, APK build and Latest release publication. Generator Node tests pass. Territory map reads share a five-minute memory-only per-owner cache and an in-flight request; account changes clear data. Current-cell containment is calculated locally from already-fetched polygons, not sent to a new location RPC. Owned cells retain server-neutralized blocked-owner geometry. The visibility preference persists locally.
+
+**Incomplete district activation:** `tools/pilot-cells/district.mjs` accepts a supplied Polygon/MultiPolygon district boundary and emits genuine resolution-9 unreviewed test candidates. No district boundary/candidate dataset has been installed; no district cells or test scores were activated. GitHub geoBoundaries source returned a Git LFS pointer, not boundary geometry. A usable licensed district boundary is still required. The existing map endpoint still fetches all reviewed pilot features on cache misses; this is not viewport pagination, server/CDN caching or a demonstrated district-scale load solution. No database performance/battery claim is made. Test-only candidate geometry is not yet wired as a separate runtime map/scoring layer.
