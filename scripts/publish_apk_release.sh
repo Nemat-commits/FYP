@@ -25,6 +25,7 @@ Permanent latest APK link: https://github.com/$repo/releases/latest/download/ter
 - Durable offline backup, adaptive tracking, privacy exclusions and league corrections.
 - Optional exact-route GPX backup and restore UI. Requires backend migration 018 to be deployed; enabling the switch alone is not proof of a completed backup.
 - Airier gradient walking dashboard, no top-left wordmark, and territory/points explanations.
+- Explicit Supervisor test mode: real-walk evidence, isolated server claims, immediate nearby name/colour updates. See docs/SUPERVISOR_DEMONSTRATION.md for the two-phone checklist and remaining device acceptance.
 
 **APK source:** $source
 **Android validation:** https://github.com/$repo/actions/runs/$run

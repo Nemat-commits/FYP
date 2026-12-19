@@ -318,8 +318,10 @@ class CloudService extends ChangeNotifier {
     await (await SharedPreferences.getInstance()).setBool('supervisor_demo', enabled);
     notifyListeners();
   }
-  Future<Map<String,dynamic>> demoCurrentCell(double lat, double lon) async =>
-    Map<String,dynamic>.from(await _http('POST', '/functions/v1/demo-cells', body: {'lat':lat, 'lon':lon}) as Map);
+  Future<Map<String,dynamic>> demoCurrentCell(double lat, double lon) async {
+    await rpc('join_demo');
+    return Map<String,dynamic>.from(await _http('POST', '/functions/v1/demo-cells', body: {'lat':lat, 'lon':lon}) as Map);
+  }
   Future<void> _syncDemo(String id, String uid) async {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('demo_walk_${uid}_$id') != true) return;
