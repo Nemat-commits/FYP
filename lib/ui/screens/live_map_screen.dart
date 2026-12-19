@@ -328,7 +328,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       final owner = CloudService.instance.userId!;
       _territoryOwner = owner;
       final data = await _territoryCache.read(owner, () async => await CloudService.instance.rpc('get_pilot_map') as Object);
-      if (owner != CloudService.instance.userId) return;
+      if (owner != CloudService.instance.userId || CloudService.instance.demoMode) return;
       if (!mounted || generation != _styleGeneration) return;
       _territoryData = data as Map;
       await _renderTerritory();

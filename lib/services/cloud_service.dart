@@ -324,7 +324,7 @@ class CloudService extends ChangeNotifier {
   }
   Future<void> _syncDemo(String id, String uid) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool('demo_walk_${uid}_$id') != true) return;
+    if (prefs.getBool('demo_walk_${uid}_$id') != true || prefs.getBool('demo_synced_${uid}_$id') == true) return;
     final detail = await NativeTrackerBridge.getSessionDetail(id);
     if (uid != userId) return;
     final points = detail['points'] as List? ?? [];
@@ -332,6 +332,9 @@ class CloudService extends ChangeNotifier {
     final receipt = await rpc('verify_demo_walk', {'p_client_id':id,'p_points':points});
     if (uid != userId) return;
     demoReceipts[id] = Map<String,dynamic>.from(receipt as Map);
+    if (['verified','partially_verified','rejected'].contains(demoReceipts[id]?['status'])) {
+      await prefs.setBool('demo_synced_${uid}_$id', true);
+    }
     notifyListeners();
   }
 
