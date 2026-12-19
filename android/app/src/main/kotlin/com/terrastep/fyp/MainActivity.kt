@@ -137,6 +137,18 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         } catch (_: Exception) { result.error("VAULT", "Could not securely save session", null) }
                     }
+                    "cacheRestoredGpx" -> {
+                        try {
+                            val owner = currentOwner()
+                            check(owner != null && owner == call.argument<String>("owner")) { "Account changed. Retry." }
+                            val xml = call.argument<String>("xml") ?: error("Missing GPX")
+                            require(xml.toByteArray(Charsets.UTF_8).size <= 8388608) { "GPX exceeds backup size limit" }
+                            val directory = File(cacheDir, "exports").apply { mkdirs() }
+                            val file = File(directory, "restored-${java.util.UUID.randomUUID()}.gpx")
+                            file.writeText(xml)
+                            result.success(file.absolutePath)
+                        } catch (e: Exception) { result.error("RESTORE", e.message, null) }
+                    }
                     "writeAccountExport" -> {
                         try {
                             val directory = File(cacheDir, "exports").apply { mkdirs() }

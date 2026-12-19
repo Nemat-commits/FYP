@@ -316,6 +316,12 @@ class CloudService extends ChangeNotifier {
     if (rows.isEmpty) throw const CloudException('No GPX backup for this walk. Enable route backup on the original phone and sync before uninstalling.');
     return rows.first['gpx_xml'] as String;
   }
+  Future<String> restoreCloudGpxFile(String id) async {
+    final owner = userId;
+    final xml = await getCloudGpx(id);
+    if (owner == null || userId != owner) throw const CloudException('Account changed. Retry.');
+    return (await _vault.invokeMethod<String>('cacheRestoredGpx', {'owner': owner, 'xml': xml}))!;
+  }
   Future<void> _backupGpx(String id, String uid) async {
     if (!await gpxBackupEnabled()) return;
     final detail = await NativeTrackerBridge.getSessionDetail(id);

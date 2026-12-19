@@ -184,6 +184,13 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                   }),
                                   if (_cloud) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Account history · GPX available only if route backup completed on the original phone.')),
                                   const SizedBox(height: 10),
+                                  if (_cloud) OutlinedButton.icon(
+                                    onPressed: () => _safe(() async {
+                                      if (!await _confirmOriginal()) return;
+                                      final path = await CloudService.instance.restoreCloudGpxFile(sessionId);
+                                      if (!mounted) return;
+                                      await Share.shareXFiles([XFile(path, mimeType: 'application/gpx+xml')]);
+                                    }), icon: const Icon(Icons.download_outlined), label: const Text('Restore / save GPX…')),
                                   if (_cloud) FilledButton.tonalIcon(
                                     onPressed: () => _safe(() => _inspectGpx(sessionId, title)),
                                     icon: const Icon(Icons.code), label: const Text('Open backed-up GPX')),
