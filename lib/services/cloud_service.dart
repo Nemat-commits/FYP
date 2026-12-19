@@ -21,6 +21,8 @@ class CloudService extends ChangeNotifier {
   final receipts = <String, Map<String, dynamic>>{};
   String? syncError;
   bool syncing = false;
+  bool demoMode = false;
+  final demoReceipts = <String, Map<String,dynamic>>{};
   bool recoveryRequested = false;
   String? _lastAuthLink;
   String? authError;
@@ -34,6 +36,7 @@ class CloudService extends ChangeNotifier {
   bool get ranked => profile?['competition_opt_in'] == true;
 
   Future<void> initialize() async {
+    demoMode = (await SharedPreferences.getInstance()).getBool('supervisor_demo') ?? false;
     try {
       final raw = await _vault.invokeMethod<String>('readAuthSession');
       if (raw != null) _session = Map<String, dynamic>.from(jsonDecode(raw) as Map);
@@ -104,7 +107,7 @@ class CloudService extends ChangeNotifier {
     recoveryRequested = pending['purpose'] == 'recovery';
     await _saveSession(data);
     await _vault.invokeMethod('clearGoogleAuth');
-    profile = null; receipts.clear(); achievements.clear();
+    profile = null; receipts.clear(); demoReceipts.clear(); achievements.clear();
     await loadProfile();
     unawaited(sync());
   }
@@ -180,7 +183,7 @@ class CloudService extends ChangeNotifier {
     await _vault.invokeMethod('writeAuthSession', {'value': jsonEncode(session)});
     final changedOwner = userId != (session['user'] as Map?)?['id'];
     _session = session;
-    if (changedOwner) { profile = null; receipts.clear(); achievements.clear(); }
+    if (changedOwner) { profile = null; receipts.clear(); demoReceipts.clear(); achievements.clear(); }
     notifyListeners();
   }
 
@@ -202,7 +205,7 @@ class CloudService extends ChangeNotifier {
         // requires reauthentication; local owned originals remain isolated.
         try {
           await _vault.invokeMethod('writeAuthSession', {'value': null});
-          _session = null; profile = null; receipts.clear(); achievements.clear();
+          _session = null; profile = null; receipts.clear(); demoReceipts.clear(); achievements.clear();
           authError = 'Your session expired. Sign in again to access this account.';
         } catch (_) {
           authError = 'Your session expired. Finish the current walk, then sign out and sign in again.';
@@ -222,7 +225,7 @@ class CloudService extends ChangeNotifier {
         authenticated: false, body: {'email': email.trim(), 'password': password, if (challenge != null) 'code_challenge': challenge, if (challenge != null) 'code_challenge_method': 's256'});
     if (data is Map && data['access_token'] != null) {
       await _saveSession(Map<String, dynamic>.from(data));
-      profile = null; receipts.clear(); achievements.clear();
+      profile = null; receipts.clear(); demoReceipts.clear(); achievements.clear();
       await loadProfile();
       unawaited(sync());
       return 'Signed in.';
@@ -257,7 +260,7 @@ class CloudService extends ChangeNotifier {
     try { await _http('POST', '/auth/v1/logout'); } catch (_) { /* Always allow local sign-out. */ }
     await _vault.invokeMethod('clearGoogleAuth');
     await _vault.invokeMethod('writeAuthSession', {'value': null});
-    _session = null; profile = null; receipts.clear(); achievements.clear(); syncError = null; notifyListeners();
+    _session = null; profile = null; receipts.clear(); demoReceipts.clear(); achievements.clear(); syncError = null; notifyListeners();
   }
   Future<void> loadProfile() async {
     final uid = userId;
@@ -284,6 +287,13 @@ class CloudService extends ChangeNotifier {
     final owner = prefs.getString(key);
     if (owner != null && owner != uid) throw const CloudException('This walk belongs to another account.');
     if (!await prefs.setString(key, uid)) throw const CloudException('Could not save sync ownership.');
+    if (demoMode) {
+      try {
+        await rpc('join_demo');
+        await rpc('begin_demo_walk', {'p_client_id': id});
+        await prefs.setBool('demo_walk_${uid}_$id', true);
+      } catch (_) { syncError = 'Test ticket unavailable. Start online and retry a new walk for a test claim.'; notifyListeners(); }
+    }
     if (ranked) {
       try {
         final ticket = Map<String,dynamic>.from(await rpc('begin_ranked_walk', {'p_client_id': id}) as Map);
@@ -296,6 +306,31 @@ class CloudService extends ChangeNotifier {
       }
       catch (_) { syncError = 'Started privately. No server ticket: this walk cannot earn ranked territory.'; notifyListeners(); }
     }
+  }
+
+  Future<void> setDemoMode(bool enabled) async {
+    await _vault.invokeMethod('assertAccountChangeAllowed');
+    if (enabled) {
+      if (!signedIn) throw const CloudException('Sign in before enabling supervisor test mode.');
+      await rpc('join_demo');
+    }
+    demoMode = enabled;
+    await (await SharedPreferences.getInstance()).setBool('supervisor_demo', enabled);
+    notifyListeners();
+  }
+  Future<Map<String,dynamic>> demoCurrentCell(double lat, double lon) async =>
+    Map<String,dynamic>.from(await _http('POST', '/functions/v1/demo-cells', body: {'lat':lat, 'lon':lon}) as Map);
+  Future<void> _syncDemo(String id, String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('demo_walk_${uid}_$id') != true) return;
+    final detail = await NativeTrackerBridge.getSessionDetail(id);
+    if (uid != userId) return;
+    final points = detail['points'] as List? ?? [];
+    await _http('POST', '/functions/v1/demo-cells', body: {'points':points});
+    final receipt = await rpc('verify_demo_walk', {'p_client_id':id,'p_points':points});
+    if (uid != userId) return;
+    demoReceipts[id] = Map<String,dynamic>.from(receipt as Map);
+    notifyListeners();
   }
 
   Future<bool> gpxBackupEnabled() async {
@@ -344,6 +379,7 @@ class CloudService extends ChangeNotifier {
         final id = s['sessionId'] as String;
         if (s['status'] != 'COMPLETED' || (s['ownerId'] ?? prefs.getString('walk_owner_$id')) != uid) continue;
         if (prefs.getBool('synced_${uid}_$id') == true) {
+          await _syncDemo(id, uid);
           await _backupGpx(id, uid);
           continue;
         }
@@ -358,6 +394,7 @@ class CloudService extends ChangeNotifier {
         final receipt = await rpc('verify_walk', {'p_client_id': id, 'p_points': detail['points'] ?? []});
         receipts[id] = Map<String,dynamic>.from(receipt as Map);
         notifyListeners();
+        await _syncDemo(id, uid);
         await prefs.setBool('synced_${uid}_$id', true);
         await _backupGpx(id, uid);
       }
@@ -366,6 +403,11 @@ class CloudService extends ChangeNotifier {
       for (final row in rows) { receipts[row['client_id'] as String] = Map<String, dynamic>.from(row as Map); }
       final badges = await _http('GET','/rest/v1/achievements?select=badge_id') as List;
       achievements = badges.map((dynamic row) => row['badge_id'] as String).toList();
+      if (demoMode) {
+        final demoRows = await _http('GET','/rest/v1/demo_receipts?select=*&order=decided_at.desc&limit=100') as List;
+        demoReceipts.clear();
+        for (final row in demoRows) { demoReceipts[row['client_id'] as String] = Map<String,dynamic>.from(row as Map); }
+      }
       await loadProfile();
     } catch (e) { syncError = e.toString(); }
     finally { syncing = false; notifyListeners(); }

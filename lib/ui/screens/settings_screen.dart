@@ -5,6 +5,7 @@ import '../../core/design.dart';
 import '../../services/cloud_service.dart';
 import '../../services/native_tracker_bridge.dart';
 import 'account_screen.dart';
+import 'demo_territory_screen.dart';
 import 'private_zone_picker.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -134,6 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(leading: const Icon(Icons.edit_outlined),title: const Text('Nickname, goal & weight'),onTap: _busy ? null : _editProfile),
           SwitchListTile(title: const Text('Local competition'),subtitle: const Text('Separate opt-in. Adults only. No public routes.'),value: cloud.ranked,onChanged: _busy ? null : (v) => _run(() => _competition(v))),
           ListTile(leading: const Icon(Icons.shield_outlined),title: const Text('Private exclusion zones'),subtitle: const Text('Suggested radius: 300 m around sensitive places'),onTap: _busy ? null : _zones),
+          ListTile(leading: const Icon(Icons.science_outlined),title: const Text('Supervisor test'),onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const DemoTerritoryScreen()))),
           ListTile(leading: const Icon(Icons.hexagon_outlined),title: const Text('Name & color my territory'),onTap: _busy ? null : () => _run(_territories)),
           ListTile(leading: const Icon(Icons.block),title: const Text('Manage blocked players'),onTap: _busy ? null : () => _run(_blocked)),
           ListTile(leading: const Icon(Icons.flag_outlined),title: const Text('Report unsafe cell / safety concern'),onTap: _busy ? null : () => _run(_safetyReport)),
@@ -148,8 +150,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ListTile(leading: const Icon(Icons.health_and_safety_outlined),title: const Text('Safety, privacy & game rules'),onTap: () => showDialog<void>(context: context,builder: (ctx) => AlertDialog(title: const Text('Walk safely. Rest freely.'),
           content: const SingleChildScrollView(child: Text('Start, pause and finish walks explicitly. Location is used while previewing the map or recording your walk. A visible notification accompanies recording.\n\nFitness history is private. Only new walks started while signed in are bound to that account. Offline walks remain on-device until you reconnect. Start online with competition enabled to receive a ranked ticket; otherwise the walk is personal fitness only.\n\nRules v1: 1 point per verified moving minute; 6 points per cell per day, 45 per person per day (Asia/Karachi). Scores decay over 7 days. Seasons last 28 days, with a 24-hour upload grace. Speed and body weight do not multiply points. Public results are delayed at least 30 minutes.\n\nExact route evidence is sent to the referee but is not stored in application tables. Supabase infrastructure logs follow the project retention settings. Local routes remain until you delete app history. Public territory can still suggest places you visit: use exclusion zones or leave competition.\n\nTerritory grants no rights to land. Avoid roads, homes, restricted areas and unsafe places. Do not use the map while crossing roads. No health or anti-cheat guarantees. Report unsafe cells through support.\n\nTo report or block a player, open their League entry. Operators review reports in Supabase player_reports. Contact your pilot organizer for help or an appeal.')),
           actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Understood'))]))),
-        ListTile(leading: const Icon(Icons.info_outline),title: const Text('About Terrastep'),subtitle: const Text('0.4.2+42 · Android evaluation build'),onTap: () => showAboutDialog(context:context,applicationName:'Terrastep',applicationVersion:'0.4.2+42',children:[const Text('Private walking and an optional adult territory pilot. Not a medical device or proof of land ownership.') ])),
-        ListTile(leading: const Icon(Icons.gavel_outlined),title: const Text('Open-source licenses'),onTap: () => showLicensePage(context:context,applicationName:'Terrastep',applicationVersion:'0.4.2+42')),
+        ListTile(leading: const Icon(Icons.info_outline),title: const Text('About Terrastep'),subtitle: const Text('0.4.3+43 · Android evaluation build'),onTap: () => showAboutDialog(context:context,applicationName:'Terrastep',applicationVersion:'0.4.3+43',children:[const Text('Private walking and an optional adult territory pilot. Not a medical device or proof of land ownership.') ])),
+        ListTile(leading: const Icon(Icons.gavel_outlined),title: const Text('Open-source licenses'),onTap: () => showLicensePage(context:context,applicationName:'Terrastep',applicationVersion:'0.4.3+43')),
         ListTile(leading: const Icon(Icons.monitor_heart_outlined),title: const Text('Tracking diagnostics'),onTap: _busy ? null : () => _run(() async {
           final d=await NativeTrackerBridge.getDiagnostics(); if(!mounted) return;
           await showDialog<void>(context: context,builder:(ctx)=>AlertDialog(title:const Text('Device diagnostics'),content:SingleChildScrollView(child:SelectableText(const JsonEncoder.withIndent('  ').convert(d))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
