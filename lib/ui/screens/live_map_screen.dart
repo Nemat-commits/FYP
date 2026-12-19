@@ -285,8 +285,14 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: AnimatedBuilder(animation: Listenable.merge([_territoryMessage, _territoryLoading, _territoryVisible]),
           builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Territory', style: Theme.of(ctx).textTheme.headlineSmall),
+            Text('Territory & points', style: Theme.of(ctx).textTheme.headlineSmall),
             const SizedBox(height: 12), Text(_territoryMessage.value),
+            const SizedBox(height: 16),
+            const Text('Earn 1 point per eligible walking minute inside a reviewed cell. Maximum 6 per cell/day and 45 per day. Steps alone do not award territory.'),
+            const SizedBox(height: 8),
+            Text(CloudService.instance.ranked ? 'Competition enabled. Each walk still needs an online start ticket and server verification.' : 'Competition is off. Enable adult competition in Settings to request ranked credit.'),
+            const SizedBox(height: 8),
+            const Text('Walk decisions are shown in Activity history. No reviewed cells means no territorial points; private walking still works.'),
             const SizedBox(height: 12),
             SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, title: const Text('Show territory on map'),
               value: _territoryVisible.value, onChanged: (v) { _territoryVisible.value = v; unawaited(_setTerritoryVisibility()); }),
@@ -463,9 +469,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
           onScrollListener: (_) { if (mounted && _followUser) setState(() => _followUser = false); })),
         SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
           Row(children: [
-            Expanded(child: Align(alignment: Alignment.centerLeft, child: Material(color: scheme.surface,
-              borderRadius: BorderRadius.circular(18), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Text('terrastep', style: TextStyle(fontSize: 20, letterSpacing: -.8, fontWeight: FontWeight.w700, color: scheme.onSurface)))))),
+            const Spacer(),
             Material(color: scheme.surface, shape: const CircleBorder(), child: IconButton(tooltip: 'Settings', icon: const Icon(Icons.tune_rounded),
               onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen())))),
           ]),

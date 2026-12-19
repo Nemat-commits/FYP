@@ -49,7 +49,14 @@ class _UserScreenState extends State<UserScreen> {
     try {
       final owner = CloudService.instance.userId;
       final prefs = await SharedPreferences.getInstance();
-      final sessions = await NativeTrackerBridge.getSavedSessions();
+      final local = await NativeTrackerBridge.getSavedSessions();
+      final merged = {for (final s in local) s['sessionId']: s};
+      if (CloudService.instance.signedIn) {
+        try {
+          for (final s in await CloudService.instance.getCloudActivities()) { merged.putIfAbsent(s['sessionId'], () => s); }
+        } catch (_) { /* Retain local fitness when offline. */ }
+      }
+      final sessions = merged.values.toList();
       double distance = 0;
       for (final session in sessions) {
         // Demo fixtures must not count as the user's walking history.
@@ -167,6 +174,10 @@ class _UserScreenState extends State<UserScreen> {
             return GlassPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(cloud.signedIn ? 'Private backup' : 'Account & backup', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8), Text(cloud.signedIn ? (cloud.syncError ?? (cloud.syncing ? 'Syncing saved walks…' : 'New walks are backed up when you reconnect.')) : 'Guest walks stay on this phone. Sign in before your next walk to enable private backup.'),
+              if (cloud.signedIn) FutureBuilder<bool>(future: cloud.gpxBackupEnabled(), builder: (context, snapshot) => SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero, title: const Text('Back up original GPX'),
+                subtitle: const Text('Stores exact routes privately in your account. Enable, then sync before uninstalling. Turning off does not delete existing backups.'),
+                value: snapshot.data ?? false, onChanged: cloud.syncing ? null : (v) async { await cloud.setGpxBackupEnabled(v); })),
               const SizedBox(height: 12), FilledButton.tonalIcon(onPressed: cloud.syncing ? null : () async {
                 if (cloud.signedIn) { await cloud.sync(); } else if (context.mounted) { await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountScreen())); }
               }, icon: Icon(cloud.signedIn ? Icons.sync : Icons.lock_outline), label: Text(cloud.signedIn ? 'Sync now' : 'Sign in / Create account')),

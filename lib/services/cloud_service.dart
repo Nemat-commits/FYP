@@ -298,6 +298,34 @@ class CloudService extends ChangeNotifier {
     }
   }
 
+  Future<bool> gpxBackupEnabled() async {
+    final uid = userId;
+    return uid != null && (await SharedPreferences.getInstance()).getBool('gpx_backup_$uid') == true;
+  }
+  Future<void> setGpxBackupEnabled(bool enabled) async {
+    final uid = userId;
+    if (uid == null) throw const CloudException('Sign in first.');
+    await (await SharedPreferences.getInstance()).setBool('gpx_backup_$uid', enabled);
+    notifyListeners();
+  }
+  Future<String> getCloudGpx(String id) async {
+    final uid = userId;
+    if (uid == null) throw const CloudException('Sign in first.');
+    final rows = await _http('GET', '/rest/v1/gpx_backups?client_id=eq.${Uri.encodeComponent(id)}&select=gpx_xml') as List;
+    if (uid != userId) throw const CloudException('Account changed. Retry.');
+    if (rows.isEmpty) throw const CloudException('No GPX backup for this walk. Enable route backup on the original phone and sync before uninstalling.');
+    return rows.first['gpx_xml'] as String;
+  }
+  Future<void> _backupGpx(String id, String uid) async {
+    if (!await gpxBackupEnabled()) return;
+    final detail = await NativeTrackerBridge.getSessionDetail(id);
+    final xml = detail['gpxXml'] as String?;
+    if (userId != uid) throw const CloudException('Account changed. Retry sync.');
+    if (xml == null || xml.isEmpty) throw const CloudException('GPX not ready. Retry sync after saving finishes.');
+    await _http('POST', '/rest/v1/gpx_backups?on_conflict=user_id,client_id',
+      headers: {'Prefer': 'resolution=merge-duplicates'}, body: {'user_id': uid, 'client_id': id, 'gpx_xml': xml});
+  }
+
   Future<void> sync() async {
     if (syncing || !signedIn) return;
     syncing = true; syncError = null; notifyListeners();
@@ -309,7 +337,10 @@ class CloudService extends ChangeNotifier {
         if (uid != userId) break;
         final id = s['sessionId'] as String;
         if (s['status'] != 'COMPLETED' || (s['ownerId'] ?? prefs.getString('walk_owner_$id')) != uid) continue;
-        if (prefs.getBool('synced_${uid}_$id') == true) continue;
+        if (prefs.getBool('synced_${uid}_$id') == true) {
+          await _backupGpx(id, uid);
+          continue;
+        }
         final summary = activityPayload(s, uid);
         receipts.putIfAbsent(id, () => {'status':'pending','reason':'Saved on this phone. Waiting for backup or a verification receipt; competitive results are unconfirmed here.'});
         notifyListeners();
@@ -322,6 +353,7 @@ class CloudService extends ChangeNotifier {
         receipts[id] = Map<String,dynamic>.from(receipt as Map);
         notifyListeners();
         await prefs.setBool('synced_${uid}_$id', true);
+        await _backupGpx(id, uid);
       }
       final rows = await _http('GET', '/rest/v1/verification_receipts?select=*&order=decided_at.desc&limit=500') as List;
       receipts.clear();
@@ -346,6 +378,7 @@ class CloudService extends ChangeNotifier {
   Future<List<Map<String,dynamic>>> getCloudActivities() async {
     final rows = await _http('GET', '/rest/v1/activities?select=*&order=started_at.desc&limit=1000') as List;
     return rows.map((dynamic row) => <String,dynamic>{
+      'startTimeUtcMs': DateTime.parse(row['started_at'] as String).millisecondsSinceEpoch,
       'sessionId': row['client_id'], 'title': row['title'], 'totalSteps': row['measured_steps'],
       'totalDistanceMeters': row['distance_m'], 'status': 'COMPLETED',
       'observedMovingMs': (row['moving_seconds'] as num? ?? 0)*1000,
@@ -367,7 +400,7 @@ class CloudService extends ChangeNotifier {
   }
   Future<String> exportAccount() async {
     final data = <String, dynamic>{'exported_at': DateTime.now().toUtc().toIso8601String(), 'email': email};
-    for (final table in ['profiles','activities','verification_receipts','privacy_zones','player_reports','player_blocks','achievements']) {
+    for (final table in ['profiles','activities','verification_receipts','privacy_zones','player_reports','player_blocks','achievements','gpx_backups']) {
       final all = <dynamic>[];
       for (var offset = 0;; offset += 500) {
         final rows = await _http('GET', '/rest/v1/$table?select=*&limit=500&offset=$offset') as List;
