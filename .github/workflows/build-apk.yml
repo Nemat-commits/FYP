@@ -70,7 +70,24 @@ jobs:
           npm test --prefix tools/pilot-cells
 
       - name: Flutter widget tests
-        run: flutter test
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter expanded > test-output.log 2>&1
+          result=$?
+          cat test-output.log
+          if [ "$result" -ne 0 ]; then
+            python3 - <<'PYTEST'
+          from pathlib import Path
+          lines = Path('test-output.log').read_text(errors='replace').splitlines()
+          for i, line in enumerate(lines):
+              if any(key in line for key in ['EXCEPTION CAUGHT', 'Expected:', 'Actual:', 'Which:', 'Test failed', '[E]', 'test description was:']):
+                  excerpt = '\n'.join(lines[max(0,i-1):i+7])
+                  escaped = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error::{escaped}')
+          PYTEST
+          fi
+          exit "$result"
 
       - name: Upload real UI previews
         uses: actions/upload-artifact@v4
