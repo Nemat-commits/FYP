@@ -180,7 +180,7 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                   if (s['estimatedActiveKcal'] != null) Text('${(s['estimatedActiveKcal'] as num).toStringAsFixed(0)} estimated active kcal · MET 3.8 model, not a measurement'),
                                   AnimatedBuilder(animation: CloudService.instance, builder: (_, __) {
                                     final receipt = CloudService.instance.demoReceipts[sessionId] ?? CloudService.instance.receipts[sessionId];
-                                    return Padding(padding: const EdgeInsets.only(top: 10), child: Text(receipt == null ? 'Private fitness · not verified for competition' : '${receipt['status'].toString().replaceAll('_', ' ')} · ${receipt['reason']}'));
+                                    return Padding(padding: const EdgeInsets.only(top: 10), child: Text(receipt == null ? 'Private fitness · not verified for competition' : '${receipt['status'].toString().replaceAll('_', ' ')} · ${CloudService.instance.territoryReceiptReason(receipt)}'));
                                   }),
                                   if (_cloud) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Account history · GPX available only if route backup completed on the original phone.')),
                                   const SizedBox(height: 10),

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'account_screen.dart';
-import 'demo_territory_screen.dart';
+import 'territory_screen.dart';
 import '../widgets/walk_dashboard.dart';
 import 'settings_screen.dart';
 import 'package:flutter/material.dart';
@@ -47,11 +47,11 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
   bool _followUser = true;
   bool _is3DPitch = false;
   String _currentStyle = MapboxStyles.OUTDOORS;
-  final _territoryCache = TerritoryCache();
   Map? _territoryData;
   String? _territoryOwner;
   String? _territoryPosition;
-  Map? _demoCurrent;
+  Map? _currentHex;
+  String? _viewingTerritoryAs;
   bool _lastDemoMode = false;
   DateTime? _demoFetched;
   bool _layersInitialized = false;
@@ -94,6 +94,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
 
   Future<void> _onMapCreated(MapboxMap mapboxMap) async {
     _mapboxMap = mapboxMap;
+    await mapboxMap.scaleBar.updateSettings(ScaleBarSettings(enabled:false));
     // Keep provider logo/attribution visible above, not behind, the bottom HUD.
     await mapboxMap.logo.updateSettings(LogoSettings(position: OrnamentPosition.TOP_LEFT,marginTop:100,marginLeft:16));
     await mapboxMap.attribution.updateSettings(AttributionSettings(position: OrnamentPosition.TOP_LEFT,marginTop:130,marginLeft:16));
@@ -209,7 +210,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     if (map == null) return;
     final generation = ++_styleGeneration;
     _layersInitialized = false;
-    _renderedRoute = null; _cameraFix = null; _renderedPosition = null;
+    _renderedRoute = null; _cameraFix = null; _renderedPosition = null; _territoryPosition = null;
 
     try {
       await map.style.addSource(
@@ -238,7 +239,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       ));
       await map.style.addSource(GeoJsonSource(id: 'pilot-territory', data: jsonEncode({'type':'FeatureCollection','features':[]})));
       await map.style.addLayer(FillLayer(id: 'pilot-fill', sourceId: 'pilot-territory', fillColor: 0xFF12936B, fillOpacity: 0.22));
-      await map.style.addLayer(LineLayer(id: 'pilot-outline', sourceId: 'pilot-territory', lineColor: 0xFF79E4B5, lineWidth: 1.5));
+      await map.style.addLayer(LineLayer(id: 'pilot-outline', sourceId: 'pilot-territory', lineColor: 0xFF218563, lineWidth: 3));
       await map.style.setStyleLayerProperty('pilot-fill', 'fill-color', ['case', ['==', ['get','owned'], true], ['match', ['get','color'], 'river', '#225EA8', 'sunrise', '#985218', 'neutral', '#71867C', '#12936B'], '#71867C']);
       await map.style.addLayer(SymbolLayer(id:'pilot-labels',sourceId:'pilot-territory',textField:'{name}',textSize:11,textColor:0xFF143C2D,textHaloColor:0xFFFFFFFF,textHaloWidth:1));
       if (!mounted || generation != _styleGeneration) return;
@@ -246,6 +247,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       _styleDeadline?.cancel();
       setState(() => _styleLoading = false);
       await _setTerritoryVisibility();
+      await _renderTerritory();
       unawaited(_loadTerritory());
       await _updateMapLayersAndCamera(_telemetry);
     } catch (_) {
@@ -266,11 +268,11 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
   void _territoryAccountChanged() {
     if (_territoryOwner == CloudService.instance.userId && _lastDemoMode == CloudService.instance.demoMode) return;
     _lastDemoMode = CloudService.instance.demoMode;
-    _demoCurrent = null; _demoFetched = null;
+    _demoFetched = null; _viewingTerritoryAs = null;
     _territoryOwner = CloudService.instance.userId;
-    _territoryCache.clear(); _territoryData = null; _territoryPosition = null;
+    _territoryData = null; _territoryPosition = null;
     unawaited(_renderTerritory());
-    if (CloudService.instance.demoMode) unawaited(_loadTerritory());
+    if (CloudService.instance.signedIn) unawaited(_loadTerritory());
   }
 
   Future<void> _renderTerritory() async {
@@ -278,13 +280,24 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     final data = sparseTerritory(_territoryData ?? {},
       lon: _telemetry['hasLocationFix'] == true ? (_telemetry['longitude'] as num?)?.toDouble() : null,
       lat: _telemetry['hasLocationFix'] == true ? (_telemetry['latitude'] as num?)?.toDouble() : null);
+    final features = data['features'] as List;
+    if (_currentHex != null && !features.any((dynamic f) => f['properties']['cell_id'] == _currentHex!['properties']['cell_id'])) features.add(_currentHex);
     await _mapboxMap!.style.setStyleSourceProperty('pilot-territory', 'data', jsonEncode(data));
+  }
+
+  Future<void> _updateCurrentHex(Map<String,dynamic> data) async {
+    if (data['hasLocationFix'] != true) { _currentHex = null; return; }
+    try {
+      _currentHex = await NativeTrackerBridge.currentHex((data['latitude'] as num).toDouble(), (data['longitude'] as num).toDouble());
+    } catch (_) {
+      _territoryMessage.value = 'Current hex could not load. Reopen the map to retry.';
+    }
   }
 
   Future<void> _loadDemoTerritory() async {
     final cloud = CloudService.instance;
     if (_telemetry['hasLocationFix'] != true) {
-      _territoryMessage.value = 'Supervisor test · use Locate me and wait for GPS.';
+      _territoryMessage.value = 'Use Locate me and wait for GPS.';
       return;
     }
     final owner = cloud.userId;
@@ -292,53 +305,31 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     final lon = (_telemetry['longitude'] as num).toDouble();
     _territoryLoading.value = true;
     try {
-      final rings = _demoCurrent?['geometry']?['coordinates'] as List?;
-      if (rings == null || !containsMapPoint(rings.first as List, lon, lat)) {
-        final current = await cloud.demoCurrentCell(lat,lon);
-        if (!mounted || owner != cloud.userId || !cloud.demoMode) return;
-        _demoCurrent = (current['features'] as List).first as Map;
-      }
+      if (_viewingTerritoryAs != owner) { await cloud.rpc('join_demo'); _viewingTerritoryAs = owner; }
       final data = await cloud.rpc('get_demo_map', {'p_lat':lat,'p_lon':lon}) as Map;
-      if (!mounted || owner != cloud.userId || !cloud.demoMode) return;
+      if (!mounted || owner != cloud.userId) return;
       final features = List<dynamic>.from(data['features'] as List);
-      if (_demoCurrent != null && !features.any((dynamic f) => f['properties']['cell_id'] == _demoCurrent!['properties']['cell_id'])) features.add(_demoCurrent);
       _territoryData = {'type':'FeatureCollection','features':features};
       _demoFetched = DateTime.now();
       await _renderTerritory();
-      _territoryMessage.value = 'Supervisor test · ${features.where((dynamic f) => f['properties']['owned'] == true).length} nearby claims. Walk, finish, sync; name your claim in Supervisor test.';
+      _territoryMessage.value = '${features.length} nearby territories';
     } catch(e) {
-      if (mounted) { _demoFetched = DateTime.now(); _territoryMessage.value = 'Test map unavailable: $e'; }
+      if (mounted) { _demoFetched = DateTime.now(); _territoryMessage.value = 'Territory could not refresh: $e'; }
     } finally { if(mounted) _territoryLoading.value = false; }
   }
 
   Future<void> _loadTerritory() async {
     if (_territoryLoading.value) return;
     if (!CloudService.instance.signedIn) {
-      _territoryMessage.value = 'Sign in to view published territory.';
+      _territoryMessage.value = 'Sign in to view shared territories.';
+      await _renderTerritory();
       return;
     }
     if (_mapboxMap == null || !_layersInitialized) {
-      _territoryMessage.value = 'The map is loading. Try Refresh when it is ready.';
+      _territoryMessage.value = 'Map loading…';
       return;
     }
-    if (CloudService.instance.demoMode) { await _loadDemoTerritory(); return; }
-    final generation = _styleGeneration;
-    _territoryLoading.value = true;
-    try {
-      final owner = CloudService.instance.userId!;
-      _territoryOwner = owner;
-      final data = await _territoryCache.read(owner, () async => await CloudService.instance.rpc('get_pilot_map') as Object);
-      if (owner != CloudService.instance.userId || CloudService.instance.demoMode) return;
-      if (!mounted || generation != _styleGeneration) return;
-      _territoryData = data as Map;
-      await _renderTerritory();
-      final count = ((data as Map)['features'] as List?)?.length ?? 0;
-      _territoryMessage.value = count == 0
-        ? 'No reviewed territory is published here yet. Private walks are always available.'
-        : '$count published cells · updates are delayed by at least 30 minutes.';
-    } catch (_) {
-      if (mounted) _territoryMessage.value = 'Could not refresh. Check your connection and try again. Walking controls work offline.';
-    } finally { if (mounted) _territoryLoading.value = false; }
+    await _loadDemoTerritory();
   }
 
   Future<void> _setTerritoryVisibility() async {
@@ -358,22 +349,16 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: AnimatedBuilder(animation: Listenable.merge([_territoryMessage, _territoryLoading, _territoryVisible]),
           builder: (_, __) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(CloudService.instance.demoMode ? 'Territory · TEST MODE' : 'Territory & points', style: Theme.of(ctx).textTheme.headlineSmall),
+            Text('Territory', style: Theme.of(ctx).textTheme.headlineSmall),
             const SizedBox(height: 12), Text(_territoryMessage.value),
             const SizedBox(height: 12),
-            FilledButton.tonalIcon(icon: const Icon(Icons.science_outlined), label: const Text('Supervisor test · claims, names & colours'), onPressed: () async {
+            FilledButton.tonalIcon(icon: const Icon(Icons.edit_outlined), label: const Text('My territories'), onPressed: () async {
               Navigator.pop(ctx);
-              await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DemoTerritoryScreen(
+              await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TerritoryScreen(
                 latitude: _telemetry['hasLocationFix'] == true ? (_telemetry['latitude'] as num).toDouble() : null,
                 longitude: _telemetry['hasLocationFix'] == true ? (_telemetry['longitude'] as num).toDouble() : null)));
               _demoFetched = null; if(mounted) unawaited(_loadTerritory());
             }),
-            const SizedBox(height: 16),
-            const Text('Earn 1 point per eligible walking minute inside a reviewed cell. Maximum 6 per cell/day and 45 per day. Steps alone do not award territory.'),
-            const SizedBox(height: 8),
-            Text(CloudService.instance.ranked ? 'Competition enabled. Each walk still needs an online start ticket and server verification.' : 'Competition is off. Enable adult competition in Settings to request ranked credit.'),
-            const SizedBox(height: 8),
-            const Text('Only owned cells and your current available cell appear. Map reads are cached for five minutes; ownership publication remains delayed. Walk decisions are shown in Activity history. No reviewed cells means no territorial points; private walking still works.'),
             const SizedBox(height: 12),
             SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, title: const Text('Show territory on map'),
               value: _territoryVisible.value, onChanged: (v) { _territoryVisible.value = v; unawaited(SharedPreferences.getInstance().then((p) => p.setBool('show_territory', v))); unawaited(_setTerritoryVisibility()); }),
@@ -439,8 +424,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     final territoryPosition = '${data['hasLocationFix']}:${data['longitude']}:${data['latitude']}';
     if (_territoryPosition != territoryPosition) {
       _territoryPosition = territoryPosition;
+      await _updateCurrentHex(data);
       await _renderTerritory();
-      if (CloudService.instance.demoMode && !_territoryLoading.value &&
+      if (CloudService.instance.signedIn && !_territoryLoading.value &&
           (_demoFetched == null || DateTime.now().difference(_demoFetched!) > const Duration(seconds:20))) {
         unawaited(_loadTerritory());
       }
@@ -469,7 +455,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
       await map.flyTo(
         CameraOptions(
           center: Point(coordinates: Position(lon, lat)),
-          zoom: 16.2,
+          zoom: 15.5,
           pitch: _is3DPitch ? 45.0 : 0.0,
         ),
         MapAnimationOptions(duration: MediaQuery.of(context).disableAnimations ? 0 : 220),
@@ -532,8 +518,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> with WidgetsBindingObserv
     final status = _telemetry['status'] as String? ?? 'IDLE';
     final scheme = Theme.of(context).colorScheme;
     final accuracy = (_telemetry['accuracyMeters'] as num?)?.toDouble() ?? 0;
-    final signal = (CloudService.instance.demoMode ? 'TEST · ' : '') + (_locationMessage ?? (_telemetry['recoveryWarning'] as String?) ??
-      (_telemetry['hasLocationFix'] == true ? 'GPS ±${accuracy.toStringAsFixed(0)} m' : 'Waiting for GPS'));
+    final signal = _locationMessage ?? (_telemetry['recoveryWarning'] as String?) ??
+      (_telemetry['hasLocationFix'] == true ? 'GPS ±${accuracy.toStringAsFixed(0)} m' : 'Waiting for GPS');
     final dashboard = WalkDashboard(status: status,
       steps: (_telemetry['steps'] as num?)?.toInt() ?? 0,
       distanceMeters: (_telemetry['distanceMeters'] as num?)?.toDouble() ?? 0,

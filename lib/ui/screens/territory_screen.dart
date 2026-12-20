@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../services/cloud_service.dart';
 import '../../core/design.dart';
+import '../../services/native_tracker_bridge.dart';
 
-class DemoTerritoryScreen extends StatefulWidget {
-  const DemoTerritoryScreen({super.key, this.latitude, this.longitude});
+class TerritoryScreen extends StatefulWidget {
+  const TerritoryScreen({super.key, this.latitude, this.longitude});
   final double? latitude, longitude;
-  @override State<DemoTerritoryScreen> createState() => _DemoTerritoryScreenState();
+  @override State<TerritoryScreen> createState() => _TerritoryScreenState();
 }
-class _DemoTerritoryScreenState extends State<DemoTerritoryScreen> {
+class _TerritoryScreenState extends State<TerritoryScreen> {
   final cloud = CloudService.instance;
   bool busy = false;
   String? error;
@@ -18,15 +19,19 @@ class _DemoTerritoryScreenState extends State<DemoTerritoryScreen> {
     finally { if(mounted) setState(() => busy = false); }
   }
   Future<void> refresh() async {
-    if(widget.latitude == null || widget.longitude == null) throw const CloudException('Use Locate me on Start and wait for a GPS fix first.');
-    final data = await cloud.rpc('get_demo_map', {'p_lat': widget.latitude, 'p_lon': widget.longitude}) as Map;
+    final fix = await NativeTrackerBridge.getDiagnostics();
+    final lat = widget.latitude ?? (fix['lastLat'] as num?)?.toDouble();
+    final lon = widget.longitude ?? (fix['lastLon'] as num?)?.toDouble();
+    if(lat == null || lon == null) throw const CloudException('Use Locate me on Start and wait for GPS.');
+    await cloud.rpc('join_demo');
+    final data = await cloud.rpc('get_demo_map', {'p_lat':lat,'p_lon':lon}) as Map;
     if(mounted) setState(() => cells = data['features'] as List);
   }
   Future<void> edit(Map props) async {
     final controller = TextEditingController(text: props['name'] as String);
     var color = props['color'] as String;
     final save = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Name your test territory'),
+      title: const Text('Name your territory'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: controller, maxLength: 32, decoration: const InputDecoration(labelText: 'Name')),
         const SizedBox(height: 16),
@@ -42,22 +47,18 @@ class _DemoTerritoryScreenState extends State<DemoTerritoryScreen> {
     await refresh();
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Supervisor test')),
+    appBar: AppBar(title: const Text('Territory')),
     body: ListView(padding: const EdgeInsets.all(24), children: [
-      const PageIntro(eyebrow:'Real walking · test claims', title:'Walk. Claim. Make it yours.',
-        subtitle:'Separate from the league. Claims, names and colours are visible immediately to signed-in test participants nearby. Exact routes and live players are not shown.'),
-      SwitchListTile.adaptive(contentPadding:EdgeInsets.zero, title:const Text('Supervisor test mode'),
-        subtitle:const Text('Sign in, enable, then start a new walk online. Use public walking paths only; a hex is not permission to enter land.'),
+      SwitchListTile.adaptive(contentPadding:EdgeInsets.zero, title:const Text('Claim territory'),
+        subtitle:const Text('Share claimed cells, names and colours. Routes stay private.'),
         value:cloud.demoMode, onChanged:busy ? null : (v) => run(() async { await cloud.setDemoMode(v); if(v) await refresh(); })),
-      const SizedBox(height:16),
-      const Text('Claim rule: accumulate 1 verified moving minute inside one resolution-9 hex, then Finish and Sync. Allow about 2–3 minutes of real walking for GPS filtering. More verified minutes can take over a test cell. Test totals do not decay.'),
       const SizedBox(height:20),
       if(error != null) Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
       FilledButton.icon(onPressed:busy || !cloud.demoMode ? null : () => run(() async { await cloud.sync(); if(cloud.syncError != null) throw CloudException(cloud.syncError!); await refresh(); }),
-        icon:const Icon(Icons.sync), label:Text(busy ? 'Working…' : 'Sync & refresh test territories')),
+        icon:const Icon(Icons.sync), label:Text(busy ? 'Working…' : 'Sync & refresh')),
       const SizedBox(height:20),
-      ...cloud.demoReceipts.values.map((r) => ListTile(contentPadding:EdgeInsets.zero, leading:const Icon(Icons.receipt_long_outlined), title:Text('Test walk · ${r['status']}'),subtitle:Text('${r['reason']}'))),
-      if(cells.isEmpty) const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('No test territories loaded. Refresh after a verified walk; the owner can then name and colour their cell.')),
+      ...cloud.demoReceipts.values.map((r) => ListTile(contentPadding:EdgeInsets.zero, leading:const Icon(Icons.receipt_long_outlined), title:Text('${r['status'].toString().replaceAll('_',' ')}'),subtitle:Text(cloud.territoryReceiptReason(r)))),
+      if(cells.isEmpty) const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('No territories yet. Claim a cell on a walk, then name it here.')),
       ...cells.map((f) { final p = f['properties'] as Map; return Card(child:ListTile(
         leading:CircleAvatar(backgroundColor:avatarColor(p['color'] as String?),child:const Icon(Icons.hexagon_outlined,color:Colors.white)),
         title:Text(p['name'] as String), subtitle:Text('${p['mine'] == true ? 'Yours' : 'Another participant'} · ${p['cell_id']}'),

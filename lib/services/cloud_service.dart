@@ -36,7 +36,8 @@ class CloudService extends ChangeNotifier {
   bool get ranked => profile?['competition_opt_in'] == true;
 
   Future<void> initialize() async {
-    demoMode = (await SharedPreferences.getInstance()).getBool('supervisor_demo') ?? false;
+    final preferences = await SharedPreferences.getInstance();
+    demoMode = preferences.getBool('territory_claims') ?? preferences.getBool('supervisor_demo') ?? false;
     try {
       final raw = await _vault.invokeMethod<String>('readAuthSession');
       if (raw != null) _session = Map<String, dynamic>.from(jsonDecode(raw) as Map);
@@ -292,7 +293,7 @@ class CloudService extends ChangeNotifier {
         await rpc('join_demo');
         await rpc('begin_demo_walk', {'p_client_id': id});
         await prefs.setBool('demo_walk_${uid}_$id', true);
-      } catch (_) { syncError = 'Test ticket unavailable. Start online and retry a new walk for a test claim.'; notifyListeners(); }
+      } catch (_) { syncError = 'Territory ticket unavailable. Start a new walk online to earn a claim.'; notifyListeners(); }
     }
     if (ranked) {
       try {
@@ -308,14 +309,20 @@ class CloudService extends ChangeNotifier {
     }
   }
 
+  String territoryReceiptReason(Map receipt) => (receipt['reason']?.toString() ?? '')
+    .replaceAll('test minutes','eligible minutes').replaceAll('test cells','cells')
+    .replaceAll('Test claims are visible immediately to signed-in test participants.','Territory updated.')
+    .replaceAll('Test verification pending','Verification pending')
+    .replaceAll('test-mode membership','territory sharing');
+
   Future<void> setDemoMode(bool enabled) async {
     await _vault.invokeMethod('assertAccountChangeAllowed');
     if (enabled) {
-      if (!signedIn) throw const CloudException('Sign in before enabling supervisor test mode.');
+      if (!signedIn) throw const CloudException('Sign in to enable territory claims.');
       await rpc('join_demo');
     }
     demoMode = enabled;
-    await (await SharedPreferences.getInstance()).setBool('supervisor_demo', enabled);
+    await (await SharedPreferences.getInstance()).setBool('territory_claims', enabled);
     notifyListeners();
   }
   Future<Map<String,dynamic>> demoCurrentCell(double lat, double lon) async {

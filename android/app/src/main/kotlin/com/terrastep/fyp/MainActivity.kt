@@ -89,6 +89,13 @@ class MainActivity : FlutterActivity() {
         authChannel!!.setMethodCallHandler { call, result ->
                 val svc = WalkRecorderService.instance
                 when (call.method) {
+                    "getCurrentHex" -> {
+                        try {
+                            val lat = call.argument<Number>("latitude")?.toDouble() ?: error("Missing latitude")
+                            val lon = call.argument<Number>("longitude")?.toDouble() ?: error("Missing longitude")
+                            result.success(com.terrastep.fyp.geo.LocalHex.current(lat,lon))
+                        } catch (e: Throwable) { result.error("HEX", "Could not load current hex", null) }
+                    }
                     "checkAppUpdate", "prepareAppUpdate", "installAppUpdate" -> {
                         lifecycleScope.launch {
                             try {

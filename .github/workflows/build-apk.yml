@@ -24,6 +24,7 @@ jobs:
         run: |
           python3 scripts/check_milestone_scope.py
           python3 scripts/test_local_migrations.py
+          python3 scripts/test_local_hex.py
 
       - name: Verify Mapbox build configuration
         env:
