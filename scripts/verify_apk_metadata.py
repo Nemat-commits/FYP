@@ -15,7 +15,9 @@ assert match and match.groups() == ('com.terrastep.fyp', code, name), 'APK ident
 with zipfile.ZipFile('build/app/outputs/flutter-apk/app-release.apk') as apk:
     assert 'lib/arm64-v8a/libterrastep_hex.so' in apk.namelist(), 'Native H3 library missing from APK'
 signing = (temporary / 'apk-signing.txt').read_text()
-signers = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})$', signing, re.M)
-assert len(signers) == 1, 'Expected one verified APK signer'
-(temporary / 'apk-signer-sha256.txt').write_text(signers[0].lower()+'\n')
+# SDK versions may print the same certificate once per supported SDK range.
+# Deduplicate certificate identities, never public-key or source-stamp digests.
+signers = {value.lower() for value in re.findall(r'^Signer[^\r\n]* certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$', signing, re.M)}
+assert len(signers) == 1, 'Expected one unique SDK-verified APK signing certificate'
+(temporary / 'apk-signer-sha256.txt').write_text(next(iter(signers))+'\n')
 print('Verified APK package/version, ARM64 H3 library and one SDK-verified signing certificate.')
