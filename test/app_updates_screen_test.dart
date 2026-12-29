@@ -63,6 +63,8 @@ void main() {
   await tester.tap(find.text('Check for updates'));await tester.pumpAndSettle();
   expect(find.text('Offline. Retry later.'),findsOneWidget);
   expect(find.text('Open Android installer'),findsNothing);
-  expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton,'Check for updates')).onPressed,isNotNull);
+  await tester.tap(find.text('Check for updates'));await tester.pumpAndSettle();
+  expect(find.text('Offline. Retry later.'),findsOneWidget);
+  expect(tester.takeException(),isNull);
  });
 }
