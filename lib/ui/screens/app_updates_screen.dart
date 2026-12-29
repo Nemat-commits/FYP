@@ -9,7 +9,7 @@ class AppUpdatesScreen extends StatefulWidget {
 }
 class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
   Map<String,dynamic>? info;
-  bool busy = false, ready = false;
+  bool busy = false, ready = false, reviewing = false;
   String? message;
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
@@ -43,18 +43,20 @@ class _AppUpdatesScreenState extends State<AppUpdatesScreen> {
         OutlinedButton.icon(onPressed:busy ? null : () => run(check),icon:const Icon(Icons.refresh_rounded),label:const Text('Check for updates')),
         if(info?['available'] == true && !ready) ...[const SizedBox(height:12),FilledButton.icon(onPressed:busy ? null : () => run(() async {
           final version = info!['latestVersion'] as String;
+          setState(() => reviewing=true);
           final accepted = await showDialog<bool>(context:context,builder:(ctx) => AlertDialog(
             title:Text('Update to $version?'),
             content:SingleChildScrollView(child:Text((info!['releaseNotes'] as String?)?.trim().isNotEmpty == true
               ? info!['releaseNotes'] as String : 'A newer Terrastep build is available. Download the ARM64 APK now?')),
             actions:[TextButton(onPressed:() => Navigator.pop(ctx,false),child:const Text('Not now')),
               FilledButton(onPressed:() => Navigator.pop(ctx,true),child:const Text('Download update'))]));
+          if(mounted) setState(() => reviewing=false);
           if(accepted != true || !mounted) return;
           await UpdateService.channel.invokeMethod('prepareAppUpdate', {'expectedVersion':version});
           if(mounted) setState(() => ready=true);
         }),icon:const Icon(Icons.download_outlined),label:const Text('Download & verify APK'))],
         if(ready) ...[const SizedBox(height:12),FilledButton(onPressed:busy ? null : () => run(install),child:const Text('Open Android installer'))],
-        if(busy) ...[const SizedBox(height:16),const LinearProgressIndicator(),const SizedBox(height:8),const Text('Working… Keep this screen open. Wi-Fi is recommended for the APK download.')],
+        if(busy && !reviewing) ...[const SizedBox(height:16),const LinearProgressIndicator(),const SizedBox(height:8),const Text('Working… Keep this screen open. Wi-Fi is recommended for the APK download.')],
         if(message != null) ...[const SizedBox(height:16),Text(message!,style:TextStyle(color:Theme.of(context).colorScheme.primary))],
       ])),
       const SizedBox(height:24),
