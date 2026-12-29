@@ -27,7 +27,8 @@ Permanent latest APK link: https://github.com/$repo/releases/latest/download/ter
 - Optional exact-route GPX backup and restore UI. Requires backend migration 018 to be deployed; enabling the switch alone is not proof of a completed backup.
 - Airier gradient walking dashboard, no top-left wordmark, and territory/points explanations.
 - In-app update checking and verified APK download/Android installer handoff. Stable in-place updates require organiser signing setup.
-- Explicit Supervisor test mode: real-walk evidence, isolated server claims, immediate nearby name/colour updates. See docs/SUPERVISOR_DEMONSTRATION.md for the two-phone checklist and remaining device acceptance.
+- Genuine current-location H3 geometry works locally, independently of claim publishing. Nearby claimed names and colours remain server-authoritative.
+- Update review includes version and release notes; downloads are pinned to the reviewed release and APK metadata is checked before opening Android’s installer.
 
 **APK source:** $source
 **Android validation:** https://github.com/$repo/actions/runs/$run

@@ -19,4 +19,22 @@ class UpdatePolicyTest {
   assertFalse(UpdatePolicy.releaseTag("v1/../../evil"))
   assertFalse(UpdatePolicy.releaseTag("https://evil.invalid"))
  }
+ @Test fun metadataMustMatchTagAndAndroidBuildRange() {
+  assertEquals(46L,UpdatePolicy.releaseCode("v0.4.6","0.4.6+46"))
+  for(version in listOf("0.4.5+46","0.4.6+0","0.4.6+2100000001","0.4.6+999999999999999999999999","0.4.6","../x")) {
+   try { UpdatePolicy.releaseCode("v0.4.6",version);fail(version) } catch(_:IllegalArgumentException) {}
+  }
+ }
+ @Test fun manualCheckBypassesThrottleAndClockRollbackRetries() {
+  assertTrue(UpdatePolicy.shouldSkip(true,1000,999))
+  assertFalse(UpdatePolicy.shouldSkip(false,1000,999))
+  assertFalse(UpdatePolicy.shouldSkip(true,21601000,1000))
+  assertFalse(UpdatePolicy.shouldSkip(true,999,1000))
+ }
+ @Test fun apkMustMatchExactlyWhatWasReviewed() {
+  assertTrue(UpdatePolicy.matchesReviewedArtifact("0.4.6+46","0.4.6",46))
+  assertFalse(UpdatePolicy.matchesReviewedArtifact("0.4.6+46","0.4.5",46))
+  assertFalse(UpdatePolicy.matchesReviewedArtifact("0.4.6+46","0.4.6",47))
+  assertFalse(UpdatePolicy.matchesReviewedArtifact("0.4.6+46",null,46))
+ }
 }

@@ -4,6 +4,14 @@ import java.net.URI
 
 object UpdatePolicy {
     const val REPOSITORY = "Nemat-commits/FYP"
+    fun releaseCode(tag: String, version: String): Long {
+        require(version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+\\+[0-9]+")) && tag == "v" + version.substringBefore('+')) { "Inconsistent release metadata" }
+        return version.substringAfter('+').toLong().also { require(it in 1..2100000000L) { "Unsupported Android build number" } }
+    }
+    fun shouldSkip(automatic: Boolean, now: Long, lastAttempt: Long): Boolean =
+        automatic && now - lastAttempt in 0 until 21600000L
+    fun matchesReviewedArtifact(version: String, name: String?, code: Long): Boolean =
+        name == version.substringBefore('+') && code == version.substringAfter('+').toLongOrNull()
     fun releaseTag(tag: String): Boolean = Regex("v[0-9]+\\.[0-9]+\\.[0-9]+").matches(tag)
     fun permitsDownload(url: String): Boolean = try {
         val u = URI(url)

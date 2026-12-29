@@ -67,7 +67,7 @@ class AppUpdater(private val activity: Activity) {
     private fun installed() = activity.packageManager.getPackageInfo(activity.packageName, PackageManager.GET_SIGNATURES)
     @Suppress("DEPRECATION")
     private fun code(info: android.content.pm.PackageInfo): Long = if(Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-    private data class Release(val tag: String, val version: String, val code: Long, val base: String)
+    private data class Release(val tag: String, val version: String, val code: Long, val base: String, val notes: String)
     private fun latest(): Release {
         val release = JSONObject(text("https://api.github.com/repos/${UpdatePolicy.REPOSITORY}/releases/latest", true))
         check(!release.optBoolean("draft") && !release.optBoolean("prerelease")) { "No stable release available" }
@@ -76,17 +76,17 @@ class AppUpdater(private val activity: Activity) {
         val base = "https://github.com/${UpdatePolicy.REPOSITORY}/releases/download/$tag/"
         val metadata = JSONObject(text(base + "build-info.json"))
         val version = metadata.getString("version")
-        require(version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+\\+[0-9]+")) && tag == "v" + version.substringBefore('+')) { "Inconsistent release metadata" }
-        return Release(tag, version, version.substringAfter('+').toLong(), base)
+        val code = UpdatePolicy.releaseCode(tag, version)
+        return Release(tag, version, code, base, release.optString("body").take(12000))
     }
     fun check(automatic: Boolean): Map<String, Any?> {
         val current = installed()
         val now = System.currentTimeMillis()
-        if(automatic && now - prefs.getLong("last_attempt",0) in 0 until 21600000L) return mapOf("skipped" to true)
+        if(UpdatePolicy.shouldSkip(automatic, now, prefs.getLong("last_attempt",0))) return mapOf("skipped" to true)
         prefs.edit().putLong("last_attempt",now).apply()
         val release = latest()
         return mapOf("currentVersion" to current.versionName, "currentCode" to code(current),
-            "latestVersion" to release.version, "available" to (release.code > code(current)),
+            "latestVersion" to release.version, "releaseNotes" to release.notes, "available" to (release.code > code(current)),
             "releaseUrl" to "https://github.com/${UpdatePolicy.REPOSITORY}/releases/tag/${release.tag}")
     }
     private fun digest(file: File): String {
@@ -95,22 +95,24 @@ class AppUpdater(private val activity: Activity) {
         return md.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
     }
     @Suppress("DEPRECATION")
-    private fun validate(file: File, expected: String) {
+    private fun validate(file: File, expected: String, expectedVersion: String) {
         check(digest(file) == expected) { "APK checksum mismatch. Nothing was installed." }
         val archive = activity.packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNATURES) ?: error("Invalid APK")
         val current = installed()
+        check(UpdatePolicy.matchesReviewedArtifact(expectedVersion, archive.versionName, code(archive))) { "APK version does not match the reviewed release. Check for updates again." }
         check(archive.packageName == activity.packageName && code(archive) > code(current)) { "Not a newer Terrastep APK" }
         val old = current.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
         val next = archive.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
         check(old.isNotEmpty() && old == next) { "This APK uses a different signing key. Android cannot update it in place. Nothing was deleted. Export and confirm your GPX backups before considering any manual replacement; contact the pilot organiser." }
     }
-    fun prepare(): Map<String, Any?> {
+    fun prepare(expectedVersion: String): Map<String, Any?> {
         val release = latest()
+        check(release.version == expectedVersion) { "The release changed. Check for updates again before downloading." }
         check(release.code > code(installed())) { "You already have this build or a newer one" }
         val expected = UpdatePolicy.expectedChecksum(text(release.base + "SHA256SUMS"))
         apk.parentFile!!.mkdirs()
-        if(apk.exists() && prefs.getString("sha256",null) == expected) {
-            validate(apk,expected)
+        if(apk.exists() && prefs.getString("sha256",null) == expected && prefs.getString("version",null) == release.version) {
+            validate(apk,expected,release.version)
             return mapOf("ready" to true)
         }
         val temporary = File(apk.parentFile, "latest-${java.util.UUID.randomUUID()}.part")
@@ -129,15 +131,15 @@ class AppUpdater(private val activity: Activity) {
                     }
                 } }
             }
-            validate(temporary,expected)
+            validate(temporary,expected,release.version)
             check(temporary.renameTo(apk)) { "Could not save update" }
-            check(prefs.edit().putString("sha256",expected).commit())
+            check(prefs.edit().putString("sha256",expected).putString("version",release.version).commit())
             return mapOf("ready" to true)
         } finally { temporary.delete() }
     }
     suspend fun install(): Map<String,Any?> {
         check(apk.exists()) { "Download the update first" }
-        withContext(Dispatchers.IO) { validate(apk,prefs.getString("sha256",null) ?: error("Download the update again")) }
+        withContext(Dispatchers.IO) { validate(apk,prefs.getString("sha256",null) ?: error("Download the update again"),prefs.getString("version",null) ?: error("Download the update again")) }
         check(!activity.isFinishing && !activity.isDestroyed) { "Reopen App updates to install" }
         check(com.terrastep.fyp.service.WalkRecorderService.instance?.buildTelemetryPayload()?.get("status") !in listOf("RECORDING", "PAUSED", "SAVING")) { "Finish and save your walk before updating." }
         if(Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {

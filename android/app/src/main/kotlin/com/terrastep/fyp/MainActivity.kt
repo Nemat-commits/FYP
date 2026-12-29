@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    companion object { private val updateBusy = java.util.concurrent.atomic.AtomicBoolean(false) }
     private var documentResult: MethodChannel.Result? = null
     private var documentFile: File? = null
     private var documentOwner: String? = null
@@ -97,6 +98,10 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Throwable) { result.error("HEX", "Could not load current hex", null) }
                     }
                     "checkAppUpdate", "prepareAppUpdate", "installAppUpdate" -> {
+                        if (!updateBusy.compareAndSet(false, true)) {
+                            result.error("APP_UPDATE", "Another update operation is running. Please wait.", null)
+                            return@setMethodCallHandler
+                        }
                         lifecycleScope.launch {
                             try {
                                 val updater = com.terrastep.fyp.updates.AppUpdater(this@MainActivity)
@@ -105,11 +110,12 @@ class MainActivity : FlutterActivity() {
                                 }
                                 val response = when(call.method) {
                                     "checkAppUpdate" -> withContext(Dispatchers.IO) { updater.check(call.argument<Boolean>("automatic") == true) }
-                                    "prepareAppUpdate" -> withContext(Dispatchers.IO) { updater.prepare() }
+                                    "prepareAppUpdate" -> withContext(Dispatchers.IO) { updater.prepare(call.argument<String>("expectedVersion") ?: error("Check for updates first")) }
                                     else -> updater.install()
                                 }
                                 result.success(response)
                             } catch (e: Exception) { result.error("APP_UPDATE", e.message ?: "Could not update. Retry later.", null) }
+                            finally { updateBusy.set(false) }
                         }
                     }
                     "consumeAuthLink" -> {
