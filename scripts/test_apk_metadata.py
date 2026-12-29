@@ -17,6 +17,9 @@ with tempfile.TemporaryDirectory(prefix='terrastep-apk-metadata-') as directory:
     (root / 'apk-badging.txt').write_text("package: name='com.terrastep.fyp' versionCode='46' versionName='0.4.6'\n")
     cases = [
         (f'Signer #1 certificate SHA-256 digest: {sha}\n', True),
+        (f'V2 Signer: certificate SHA-256 digest: {sha}\n', True),
+        (f'V2 Signer: certificate SHA-256 digest: {sha}\nV3.1 Signer: certificate SHA-256 digest: {sha}\n', True),
+        (f'V2 Signer: public key SHA-256 digest: {sha}\n', False),
         (f'Signer (minSdkVersion=26, maxSdkVersion=32) certificate SHA-256 digest: {sha}\n'
          f'Signer (minSdkVersion=33, maxSdkVersion=2147483647) certificate SHA-256 digest: {sha}\n', True),
         (f'Signer #1 public key SHA-256 digest: {sha}\n', False),
