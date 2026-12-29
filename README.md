@@ -11,7 +11,24 @@ A private Android walking companion with a server-authoritative, adult-only loca
 - Personal goals, initials/avatar palette, observed moving time and optional estimated active calories. Estimates require the optional 19–59 age-band model and weight snapshot; they never buy competitive credit.
 - Private permanent achievement records; weekly league, independent 28-day seasons, previous-season board, personal territory names/colors.
 
-## Referee
+## Territory and updates
+
+The current-location resolution-9 H3 polygon is calculated locally on Android;
+viewing it needs a valid GPS fix and map visibility, not sign-in or claim opt-in.
+Mapbox basemaps still require network/cache availability. Displaying a cell never
+awards it. **Claim territory** is a separate signed-in option with online start
+tickets and server verification; nearby claims currently use the separate
+immediate-publication pilot tables, not the ranked League rules below. Those
+claims are visible to nearby participating accounts; they are not a private group.
+The ranked safe-area gate remains closed until reviewed cells are enabled.
+
+Me → Settings → **App updates** provides a manual check. Launch checks are
+throttled to six hours; downloads and Android installation always need consent.
+See [update/signing limits](docs/APP_UPDATES.md) and the
+[current critic review](docs/CRITIC_REVIEW.md). Temporary signing still blocks
+reliable in-place upgrades; never uninstall the only copy of local walks.
+
+## Ranked referee (separate from immediate pilot claims)
 Postgres—not Flutter—assigns reviewed H3 polygons, validates timestamp/elapsed-time/step/accuracy/mock evidence, serializes award transactions and applies idempotent receipts. Rules v1: 1 point/eligible minute, 6 points/cell/day, 45/person/day, 7-day linear decay, 2-point neutral capture, incumbent release below 1, takeover margin `max(2, 20%)`. Pilot calendar: Asia/Karachi. Offline ranked upload grace: 24 hours after finish, bounded by a server-issued start ticket and season finalization.
 
 Public ownership and territory styling use snapshots delayed **at least 30 minutes**. Exact routes/live opponent locations are never exposed by the public read RPCs. Raw evidence is not persisted in application tables. Infrastructure log retention is a separate Supabase operator responsibility.

@@ -141,9 +141,9 @@ jobs:
         run: |
           set -euo pipefail
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signing.txt"
-          "$tools/aapt" dump badging build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-badging.txt"
-          python3 scripts/verify_apk_metadata.py
+          "$tools/apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signing.txt" 2>&1 || { sed 's/^/::error::/' "$RUNNER_TEMP/apk-signing.txt"; exit 1; }
+          "$tools/aapt" dump badging build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-badging.txt" 2>&1 || { sed 's/^/::error::/' "$RUNNER_TEMP/apk-badging.txt"; exit 1; }
+          python3 scripts/verify_apk_metadata.py > "$RUNNER_TEMP/apk-verification.txt" 2>&1 || { sed 's/^/::error::/' "$RUNNER_TEMP/apk-verification.txt"; head -1 "$RUNNER_TEMP/apk-badging.txt" | sed 's/^/::error::/'; exit 1; }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
