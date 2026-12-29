@@ -22,8 +22,8 @@ class WalkDashboard extends StatelessWidget {
     final seconds = activeMs ~/ 1000;
     final duration = '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(28),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [colors.surface, Color.alphaBlend(colors.primary.withOpacity(.09), colors.surface)]), borderRadius: BorderRadius.circular(28),
         border: Border.all(color: colors.outlineVariant.withOpacity(.45)),
         boxShadow: const [BoxShadow(color: Color(0x20000000), blurRadius: 24, offset: Offset(0, 8))]),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -34,7 +34,7 @@ class WalkDashboard extends StatelessWidget {
           if (!idle) Padding(padding: const EdgeInsets.only(left: 8), child: Text(paused ? 'PAUSED' : 'LIVE',
             style: TextStyle(color: colors.primary, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
         ]),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         LayoutBuilder(builder: (context, box) {
           final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
           final metrics = [
@@ -51,7 +51,7 @@ class WalkDashboard extends StatelessWidget {
             Expanded(flex: 4, child: metrics[2]),
           ]);
         }),
-        const SizedBox(height: 22),
+        const SizedBox(height: 28),
         AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
           child: idle

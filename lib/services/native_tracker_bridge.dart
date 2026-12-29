@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'dart:convert';
 
 class NativeTrackerBridge {
   static const MethodChannel _methods = MethodChannel('com.terrastep.fyp/methods');
@@ -6,6 +7,12 @@ class NativeTrackerBridge {
 
   static Stream<Map<String, dynamic>> get telemetryStream =>
       _telemetry.receiveBroadcastStream().map((event) => Map<String, dynamic>.from(event as Map));
+
+  static Future<Map<String,dynamic>> currentHex(double lat, double lon) async {
+    final raw = await _methods.invokeMethod<String>('getCurrentHex', {'latitude':lat,'longitude':lon});
+    if (raw == null) throw StateError('Current hex unavailable');
+    return Map<String,dynamic>.from(jsonDecode(raw) as Map);
+  }
 
   static Future<void> startLocationPreview() async {
     await _methods.invokeMethod('startLocationPreview');

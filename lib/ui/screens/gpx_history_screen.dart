@@ -41,7 +41,7 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
   }
 
   Future<void> _inspectGpx(String sessionId, String title) async {
-    final detail = await NativeTrackerBridge.getSessionDetail(sessionId);
+    final detail = _cloud ? <String,dynamic>{'gpxXml': await CloudService.instance.getCloudGpx(sessionId)} : await NativeTrackerBridge.getSessionDetail(sessionId);
     if (!mounted) return;
     final xml = (detail['gpxXml'] as String?) ?? '';
     final path = (detail['gpxFilePath'] as String?) ?? '';
@@ -179,11 +179,21 @@ class _GpxHistoryScreenState extends State<GpxHistoryScreen> {
                                   if ((s['observedMovingMs'] as num? ?? 0)>0) Text('${((s['observedMovingMs'] as num)/60000).toStringAsFixed(1)} min observed walking'),
                                   if (s['estimatedActiveKcal'] != null) Text('${(s['estimatedActiveKcal'] as num).toStringAsFixed(0)} estimated active kcal · MET 3.8 model, not a measurement'),
                                   AnimatedBuilder(animation: CloudService.instance, builder: (_, __) {
-                                    final receipt = CloudService.instance.receipts[sessionId];
-                                    return Padding(padding: const EdgeInsets.only(top: 10), child: Text(receipt == null ? 'Private fitness · not verified for competition' : '${receipt['status'].toString().replaceAll('_', ' ')} · ${receipt['reason']}'));
+                                    final receipt = CloudService.instance.demoReceipts[sessionId] ?? CloudService.instance.receipts[sessionId];
+                                    return Padding(padding: const EdgeInsets.only(top: 10), child: Text(receipt == null ? 'Private fitness · not verified for competition' : '${receipt['status'].toString().replaceAll('_', ' ')} · ${CloudService.instance.territoryReceiptReason(receipt)}'));
                                   }),
-                                  if (_cloud) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Private summary restored from cloud. Exact routes and GPX remain on the original phone.')),
+                                  if (_cloud) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Account history · GPX available only if route backup completed on the original phone.')),
                                   const SizedBox(height: 10),
+                                  if (_cloud) OutlinedButton.icon(
+                                    onPressed: () => _safe(() async {
+                                      if (!await _confirmOriginal()) return;
+                                      final path = await CloudService.instance.restoreCloudGpxFile(sessionId);
+                                      if (!mounted) return;
+                                      await Share.shareXFiles([XFile(path, mimeType: 'application/gpx+xml')]);
+                                    }), icon: const Icon(Icons.download_outlined), label: const Text('Restore / save GPX…')),
+                                  if (_cloud) FilledButton.tonalIcon(
+                                    onPressed: () => _safe(() => _inspectGpx(sessionId, title)),
+                                    icon: const Icon(Icons.code), label: const Text('Open backed-up GPX')),
                                   if (!_cloud) Wrap(
                                     spacing: 8,
                                     children: [

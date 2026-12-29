@@ -23,13 +23,31 @@ android {
         applicationId = "com.terrastep.fyp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 40
-        versionName = "0.4.0-pilot"
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    signingConfigs {
+        if (System.getenv("TERRASTEP_KEYSTORE_PATH")) {
+            pilotRelease {
+                storeFile file(System.getenv("TERRASTEP_KEYSTORE_PATH"))
+                storePassword System.getenv("TERRASTEP_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("TERRASTEP_KEY_ALIAS")
+                keyPassword System.getenv("TERRASTEP_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("src/main/cpp/CMakeLists.txt")
+            version "3.22.1"
+        }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = System.getenv("TERRASTEP_KEYSTORE_PATH") ? signingConfigs.pilotRelease : signingConfigs.debug
             minifyEnabled = false
             shrinkResources = false
         }

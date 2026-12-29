@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:terrastep/core/design.dart';
+import 'package:terrastep/ui/screens/live_map_screen.dart';
+import 'package:terrastep/ui/screens/territory_screen.dart';
+import 'package:terrastep/ui/screens/app_updates_screen.dart';
 import 'package:terrastep/ui/screens/account_screen.dart';
 import 'package:terrastep/ui/screens/league_screen.dart';
 import 'package:terrastep/ui/screens/settings_screen.dart';
@@ -40,7 +43,10 @@ void main() {
     const channel=MethodChannel('com.terrastep.fyp/methods');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,(call) async => call.method=='getSavedSessions'?<dynamic>[]:null);
     addTearDown(()=>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,null));
-    final pages=<String,Widget>{'me':const UserScreen(active:true),'league':const LeagueScreen(),'account':const AccountScreen(),'settings':const SettingsScreen()};
+    const events = MethodChannel('com.terrastep.fyp/telemetry');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(events, (_) async => null);
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(events, null));
+    final pages=<String,Widget>{'app-updates':const AppUpdatesScreen(),'territory':const TerritoryScreen(),'start-layout':const LiveMapScreen(mapOverride: ColoredBox(color: Color(0xFF293A32))),'me':const UserScreen(active:true),'league':const LeagueScreen(),'account':const AccountScreen(),'settings':const SettingsScreen()};
     for(final entry in pages.entries){
       final key=GlobalKey();
       await tester.pumpWidget(MaterialApp(theme:AppAppearance.theme(Brightness.dark),home:RepaintBoundary(key:key,child:entry.value)));

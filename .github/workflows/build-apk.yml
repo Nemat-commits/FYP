@@ -24,6 +24,8 @@ jobs:
         run: |
           python3 scripts/check_milestone_scope.py
           python3 scripts/test_local_migrations.py
+          python3 scripts/test_local_hex.py
+          python3 scripts/test_apk_metadata.py
 
       - name: Verify Mapbox build configuration
         env:
@@ -70,7 +72,24 @@ jobs:
           npm test --prefix tools/pilot-cells
 
       - name: Flutter widget tests
-        run: flutter test
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter expanded > test-output.log 2>&1
+          result=$?
+          cat test-output.log
+          if [ "$result" -ne 0 ]; then
+            python3 - <<'PYTEST'
+          from pathlib import Path
+          lines = Path('test-output.log').read_text(errors='replace').splitlines()
+          for i, line in enumerate(lines):
+              if any(key in line for key in ['EXCEPTION CAUGHT', 'Expected:', 'Actual:', 'Which:', 'Test failed', '[E]', 'test description was:']):
+                  excerpt = '\n'.join(lines[max(0,i-1):i+7])
+                  escaped = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error::{escaped}')
+          PYTEST
+          fi
+          exit "$result"
 
       - name: Upload real UI previews
         uses: actions/upload-artifact@v4
@@ -81,8 +100,22 @@ jobs:
       - name: Build ARM64 APK
         env:
           MAPBOX_ACCESS_TOKEN: ${{ secrets.MAPBOX_ACCESS_TOKEN }}
+          TERRASTEP_ANDROID_KEYSTORE_BASE64: ${{ secrets.TERRASTEP_ANDROID_KEYSTORE_BASE64 }}
+          TERRASTEP_KEYSTORE_PASSWORD: ${{ secrets.TERRASTEP_ANDROID_KEYSTORE_PASSWORD }}
+          TERRASTEP_KEY_ALIAS: ${{ secrets.TERRASTEP_ANDROID_KEY_ALIAS }}
         shell: bash
         run: |
+          set -euo pipefail
+          if [ -n "$TERRASTEP_ANDROID_KEYSTORE_BASE64" ]; then
+            test -n "$TERRASTEP_KEYSTORE_PASSWORD" && test -n "$TERRASTEP_KEY_ALIAS"
+            export TERRASTEP_KEYSTORE_PATH="$RUNNER_TEMP/terrastep-release.jks"
+            printf '%s' "$TERRASTEP_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$TERRASTEP_KEYSTORE_PATH"
+            chmod 600 "$TERRASTEP_KEYSTORE_PATH"
+            echo 'stable-pilot-key' > "$RUNNER_TEMP/terrastep-signing-mode"
+          else
+            echo '::warning::Stable signing is not configured. Debug-signed evaluation APKs may not update in place.'
+            echo 'temporary-debug-key' > "$RUNNER_TEMP/terrastep-signing-mode"
+          fi
           set +e
           flutter build apk --release --target-platform android-arm64 --dart-define=MAPBOX_ACCESS_TOKEN="$MAPBOX_ACCESS_TOKEN" > build-output.log 2>&1
           result=$?
@@ -103,6 +136,15 @@ jobs:
       - name: GPS recording policy tests
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest
+
+      - name: Verify APK identity, version, native hex library and signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signing.txt" 2>&1 || { sed 's/^/::error::/' "$RUNNER_TEMP/apk-signing.txt"; exit 1; }
+          "$tools/aapt" dump badging build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-badging.txt" 2>&1 || { sed 's/^/::error::/' "$RUNNER_TEMP/apk-badging.txt"; exit 1; }
+          python3 scripts/verify_apk_metadata.py > "$RUNNER_TEMP/apk-verification.txt" 2>&1 || { sed 's/^/::error::/' "$RUNNER_TEMP/apk-verification.txt"; head -1 "$RUNNER_TEMP/apk-badging.txt" | sed 's/^/::error::/'; grep -E 'certificate SHA-256 digest|Number of signers' "$RUNNER_TEMP/apk-signing.txt" | sed 's/^/::error::/'; exit 1; }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -126,9 +168,11 @@ jobs:
           import json, os
           from pathlib import Path
           Path('releases/build-info.json').write_text(json.dumps({
-              'version': '0.4.0+40', 'source_commit': os.environ['GITHUB_SHA'],
+              'version': next(line.split(':', 1)[1].strip() for line in Path('pubspec.yaml').read_text().splitlines() if line.startswith('version:')), 'source_commit': os.environ['GITHUB_SHA'],
               'validation_run': os.environ['GITHUB_RUN_ID'],
               'flutter': '3.27.4', 'java': 17, 'architecture': 'arm64',
+              'signing': Path(os.environ['RUNNER_TEMP'] + '/terrastep-signing-mode').read_text().strip(),
+              'signer_sha256': Path(os.environ['RUNNER_TEMP'] + '/apk-signer-sha256.txt').read_text().strip(),
               'ranked_activation': 'reviewed pilot cells required'
           }, indent=2) + '\n')
           PYINFO

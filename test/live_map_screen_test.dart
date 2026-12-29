@@ -28,7 +28,7 @@ void main() {
     await tester.pumpWidget(screen());
     await tester.tap(find.byTooltip('Territory'));
     await tester.pumpAndSettle();
-    expect(find.text('Sign in to view published territory.'), findsOneWidget);
+    expect(find.text('Sign in to view shared territories.'), findsOneWidget);
     expect(find.text('Show territory on map'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.textContaining('Ranked credit needs'), findsNothing);

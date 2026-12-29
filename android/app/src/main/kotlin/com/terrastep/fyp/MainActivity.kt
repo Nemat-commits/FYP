@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    companion object { private val updateBusy = java.util.concurrent.atomic.AtomicBoolean(false) }
     private var documentResult: MethodChannel.Result? = null
     private var documentFile: File? = null
     private var documentOwner: String? = null
@@ -89,6 +90,34 @@ class MainActivity : FlutterActivity() {
         authChannel!!.setMethodCallHandler { call, result ->
                 val svc = WalkRecorderService.instance
                 when (call.method) {
+                    "getCurrentHex" -> {
+                        try {
+                            val lat = call.argument<Number>("latitude")?.toDouble() ?: error("Missing latitude")
+                            val lon = call.argument<Number>("longitude")?.toDouble() ?: error("Missing longitude")
+                            result.success(com.terrastep.fyp.geo.LocalHex.current(lat,lon))
+                        } catch (e: Throwable) { result.error("HEX", "Could not load current hex", null) }
+                    }
+                    "checkAppUpdate", "prepareAppUpdate", "installAppUpdate" -> {
+                        if (!updateBusy.compareAndSet(false, true)) {
+                            result.error("APP_UPDATE", "Another update operation is running. Please wait.", null)
+                            return@setMethodCallHandler
+                        }
+                        lifecycleScope.launch {
+                            try {
+                                val updater = com.terrastep.fyp.updates.AppUpdater(this@MainActivity)
+                                if (call.method != "checkAppUpdate") {
+                                    check(svc?.buildTelemetryPayload()?.get("status") !in listOf("RECORDING", "PAUSED", "SAVING")) { "Finish and save your walk before updating." }
+                                }
+                                val response = when(call.method) {
+                                    "checkAppUpdate" -> withContext(Dispatchers.IO) { updater.check(call.argument<Boolean>("automatic") == true) }
+                                    "prepareAppUpdate" -> withContext(Dispatchers.IO) { updater.prepare(call.argument<String>("expectedVersion") ?: error("Check for updates first")) }
+                                    else -> updater.install()
+                                }
+                                result.success(response)
+                            } catch (e: Exception) { result.error("APP_UPDATE", e.message ?: "Could not update. Retry later.", null) }
+                            finally { updateBusy.set(false) }
+                        }
+                    }
                     "consumeAuthLink" -> {
                         val link = intent?.dataString
                         intent?.data = null
@@ -136,6 +165,18 @@ class MainActivity : FlutterActivity() {
                             com.terrastep.fyp.sync.OutboxWorker.enqueue(this, nextOwner)
                             result.success(null)
                         } catch (_: Exception) { result.error("VAULT", "Could not securely save session", null) }
+                    }
+                    "cacheRestoredGpx" -> {
+                        try {
+                            val owner = currentOwner()
+                            check(owner != null && owner == call.argument<String>("owner")) { "Account changed. Retry." }
+                            val xml = call.argument<String>("xml") ?: error("Missing GPX")
+                            require(xml.toByteArray(Charsets.UTF_8).size <= 8388608) { "GPX exceeds backup size limit" }
+                            val directory = File(cacheDir, "exports").apply { mkdirs() }
+                            val file = File(directory, "restored-${java.util.UUID.randomUUID()}.gpx")
+                            file.writeText(xml)
+                            result.success(file.absolutePath)
+                        } catch (e: Exception) { result.error("RESTORE", e.message, null) }
                     }
                     "writeAccountExport" -> {
                         try {
