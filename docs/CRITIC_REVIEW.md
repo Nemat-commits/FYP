@@ -100,7 +100,7 @@ checks before calling this a complete audit or approving a production release.
 | F1 | P1, READ: `supabase/migrations/202611140019_supervisor_demo.sql:19–23`; `lib/ui/screens/live_map_screen.dart:_loadDemoTerritory`; `lib/services/cloud_service.dart:setDemoMode` | Any signed-in profile can join immediate-claim membership; map viewing joins automatically. Admission does not require the adult/competition consent used by ranked play. Turning the client switch off does not leave membership or withdraw existing shared claims. Separate view permission from publish consent server-side; define adult admission and withdrawal semantics before inviting users. Existing claims must not be silently deleted as an incidental updater change. |
 | F2 | P1, READ: same migration `recompute_demo_ownership/get_demo_map`; `lib/ui/first_run_gate.dart`; Settings safety copy | Main map reads immediate pilot claims; League uses delayed/decaying ranked tables. Onboarding/privacy statements about delayed public results do not fully describe the immediate model. README and current acceptance instructions are clarified here, but in-app consent must be reconciled with backend rules. |
 | F3 | P1, READ: `supabase/functions/demo-cells/index.ts:16,24,27` | Handler buffers `req.text()` before enforcing actual body length; Content-Length can be absent. Authenticated members can repeatedly register up to 256 new cells/request, with no application-level cumulative cell quota or explicit per-member rate limit in this handler. Stream-limit bytes, add cancellation/timeouts/quotas and retention. Do not infer a deployed gateway body limit without checking it. |
-| F4 | P1, READ: `lib/ui/screens/league_screen.dart:_load` | In-flight league result applies with only `mounted`, unlike owner-aware profile/map responses. A sign-out/account switch can leave an older request updating the visible board. Add owner/request-generation checks and a delayed-response regression. This is a UI stale-response risk, not evidence of an RLS bypass. |
+| F4 | P1, READ: `lib/ui/screens/league_screen.dart:_load`; `gpx_history_screen.dart:_refresh` | In-flight league result applies with only `mounted`, unlike owner-aware profile/map responses. A sign-out/account switch can leave an older request updating the visible board; history refresh also lacks request-owner/mode generation guards. Add owner/request-generation checks and a delayed-response regression. This is a UI stale-response risk, not evidence of an RLS bypass. |
 | F5 | P1, READ: `.gitignore:pubspec.lock`; `pubspec.yaml`; `android/app/build.gradle`; Actions `uses:` tags | App lockfile is ignored; several direct Dart dependencies use ranges, Gradle transitive graphs and tagged Actions are not immutable/SBOM-recorded. Commit a generated lockfile with the pinned SDK, retain resolved dependency reports, pin action commits with a maintenance process. npm audit covers only operator H3 tooling, not the mobile supply chain. |
 | F6 | P1, PARTIAL: `lib/services/cloud_service.dart:deleteAccount`; `MainActivity.kt:writeAuthSession`; `WalkRecorderService.kt:finishWalk` | Some account guards check RECORDING/PAUSED but omit SAVING, while other guards correctly include it. Deletion can begin while asynchronous save is in progress. Consolidate active-state policy and add save/account-deletion concurrency tests; do not claim a reproduced data-loss incident. |
 | F7 | P1, READ: `WalkRecorderService.kt:handleIncomingLocation/persistSessionCheckpoint/onDestroy` | Asynchronous point/checkpoint jobs lack explicit storage-failure recovery at each launch; service IO scope is not canceled in onDestroy. Test disk-full/Room errors and service teardown ordering; design serialized writes and visible safe failure. Current migration SQL test is not a Room instrumentation migration test. |
@@ -112,6 +112,15 @@ checks before calling this a complete audit or approving a production release.
 | F13 | P2, READ: `lib/main.dart`; PARTIAL: `CloudService.initialize` | App startup awaits callback/session initialization before runApp. Slow auth callback work can delay first UI. Add nonblocking startup state and bounded retry without losing callback ownership. |
 | F14 | P2, READ: workflow analyzer flags; test preview code | Analysis deliberately does not fail warnings/infos. Screenshot tests render UI but do not compare golden baselines, and the Start map is a coloured placeholder. Record warning debt and distinguish screenshots from real-map/device evidence. |
 | F15 | P2, READ: `README.md`, `.gitignore`, docs and release script | README describes ranked rules separately now, but old implementation/setup/progress notes and screenshots remain dated, contradictory evidence if read as current. Git hygiene comment says heavy binaries never enter Git while allowing a tracked 95MB APK. Explicitly mark archival docs, provide current support/privacy contact and reconcile claims before presentation. |
+
+Additional reading findings: `CloudService.exportAccount` exports ranked data but
+omits the new immediate-claim membership/tickets/receipts/contributions/ownership
+model (F16, P2); extend the owner export RPC and test it. Native H3 license/NOTICE
+files are present in source, but no explicit Flutter LicenseRegistry registration
+or packaged native notice was found (F17, P2); confirm required notices are available
+to APK recipients, not just source readers. Suspending a profile recomputes ranked
+ownership; the immediate map does not filter suspended owners, so align this with
+moderation semantics too (F18, P1; migration 005 vs 019).
 
 ## Element-by-element architecture/behavior assessment
 
@@ -127,7 +136,7 @@ checks before calling this a complete audit or approving a production release.
 | Offline sync | READ native + PARTIAL Dart | Room remains local source/outbox; network-constrained retries and owner binding. Offline-started fitness is retained but cannot retroactively obtain a competitive ticket. Claims/route backup require foreground stages; no blanket “fully offline gameplay” claim. |
 | Ranked referee | READ 001/015 portions + RUN isolated full backend CI | Client summaries never directly award score; server tickets, evidence validation, caps, replay/concurrency, season/day rules and delayed snapshots. Global advisory lock is a throughput bottleneck; tests are not production load/attestation proof. |
 | Immediate claims | READ edge/019 portions + RUN SQL regressions | Separate server-owned tables, canonical geometry, verification, customize and read isolation; no League credit. Admission/privacy differences listed above; SQL fixtures do not prove a two-phone walk. |
-| Live Supabase metadata | RUN read-only connector queries | Project healthy, 22/22 public ordinary tables have RLS; function ACL/search_path inventory inspected, core internal mutation functions restricted; zero enabled reviewed ranked cells; decay/ticket-retention cron active. RLS flag alone is not a policy proof; full production role/JWT/network matrix not run. |
+| Live Supabase metadata | RUN read-only connector queries | Project healthy, 22/22 public ordinary tables have RLS; function ACL/search_path inventory inspected, core internal mutation functions restricted; zero enabled reviewed ranked cells; decay/ticket-retention cron active. All 13 public RLS policies also inspected: private rows constrained to auth.uid; ruleset read is intentionally public-to-authenticated. RLS flags alone are not a policy proof; full production role/JWT/network matrix not run. |
 | Deployment parity | RUN migration/function metadata | Live migration history uses different timestamps and extra correction migrations compared to repository filenames. Deployed edge v1 performs its own bearer lookup even though gateway verify_jwt=false; not an unauthenticated-write proof. Source formatting differs. All deployed function bodies/schema definitions were not byte-for-byte compared. |
 | Dependencies/native H3 | RUN compile/fixtures, npm audit; inventory | H3 4.2.1 source/license retained and matches server library version. Transitive Flutter/Gradle vulnerability/license inventory, vendored core line-by-line algorithm review and specialist history secret scanning remain unchecked. |
 | Release/update chain | READ + CI/asset verification below | Fixed repo, HTTPS destination policy, stable-tag/metadata checks, bounded download, checksum/package/version/same-cert validation, private FileProvider and explicit installer handoff. No silent install or forced updates; stable signing still essential. |
@@ -180,6 +189,13 @@ and installer opening, including a native recheck immediately before handoff.
   `npm test --prefix tools/pilot-cells`: **4/4 passed**. `npm audit --omit=dev`:
   **0 reported vulnerabilities** in that tool's installed dependency graph only.
 - `sha256sum -c releases/SHA256SUMS`: passed released v0.4.5 artifact.
+- Vendored H3 comparison: all include/core files and LICENSE/NOTICE/VERSION
+  byte-identical to canonical upstream v4.2.1. This is provenance, not a fresh
+  algorithm/security review.
+- `python3 scripts/test_apk_metadata.py`: passed legacy, SDK-range and actual
+  observed `V2 Signer:` label fixtures; rejects public-key/source-stamp digests,
+  multiple distinct certificates and wrong APK version. This tests parsing, not
+  certificate authenticity; SDK apksigner does that separately in CI.
 - `bash -n scripts/publish_apk_release.sh` and `git diff --check`: passed.
 - Narrow full-history pattern scan: 267 UTF-8 text blobs scanned, 18 binary and
   6 >2MB blobs excluded; zero matching private-key/GitHub-token/Supabase-secret
@@ -197,6 +213,10 @@ and installer opening, including a native recheck immediately before handoff.
   commit. Run **52556175758** passed analysis, widgets, ARM64 build and native
   tests but failed the newly added APK verification step; publication was correctly
   blocked. Added explicit failure annotations to diagnose the precise SDK check.
+  Runs **52557424129** and **52559025777** localized that parser failure: this
+  SDK reports `V2 Signer: certificate SHA-256 digest`, not just `Signer #1`.
+  Added that exact observed label to parsing/regressions without accepting
+  public-key or source-stamp digests. No failing candidate was published.
   Final Android result is recorded in the validation addendum below.
 
 Local Flutter/Dart/Java/Kotlin/Android SDK/Postgres/Docker executables are absent.
@@ -233,5 +253,29 @@ Mobile analysis/widgets/build/native tests run in GitHub CI, not this local shel
 
 ## Final validation addendum
 
-Pending final Android run and release verification at report preparation; this
-section must be updated with actual results, not assumed success.
+**Android 52560540175, retry attempt 2: SUCCESS**, source
+`5db6494c2060c48069b2e9befc02981ed2b1fd26`, publication commit `0ab98b0`.
+Attempt 1 failed to resolve known Maven dependencies `asm:9.1` and
+`javawriter:2.5.0`; retrying the same source without dependency/toolchain changes
+passed. The new SDK verification stage passed, alongside analysis, all Flutter
+tests, native unit tests, ARM64 compilation, preview generation and publication.
+The earlier SDK parser failures were tooling defects and remained fail-closed;
+no failing candidate replaced Latest.
+
+Latest is now **v0.4.6+46**, with APK/checksum/build-info assets. Local published
+APK checksum verified:
+`27963ea26c168ef174fad4b2714c0be690c21a6d6a7ccaa847dc5bc55cb5e1b3`.
+APK is 95,557,313 bytes; SDK checked package `com.terrastep.fyp`, native
+versionName `0.4.6`, versionCode `46`, and packaged ARM64 H3 shared library.
+Build-info records SDK-verified certificate fingerprint
+`6fa4bac4bf2587842afbde6ded2ff7d873603a06fa313bb3ff92b0ce5f8923f7`.
+The failed prior runner reported a different certificate (`cf69774a…`), reinforcing
+why temporary signing is not key continuity. This APK remains explicitly labeled
+**temporary-debug-key**. A successful on-phone same-key update is still unchecked.
+
+The public release body now reflects local H3 and reviewed updates, without the
+obsolete “Supervisor test mode” entry. Screenshots `app-updates.png` and
+`settings.png` were rendered by Flutter CI, not screenshots of a real phone
+installer/download. Main is unchanged; draft PR **#7** is open and unmerged.
+All remaining semantic-review limits in this document still apply; a green build
+does not complete the exhaustive audit requested by the owner.

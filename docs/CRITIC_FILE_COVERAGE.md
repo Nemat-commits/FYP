@@ -1,6 +1,6 @@
 # Full tracked-file coverage register
 
-Baseline: v0.4.5 publication plus updater source through dbfc7aa. Every tracked
+Baseline: v0.4.5 publication plus 0.4.6 updater follow-up; regenerate using scripts/audit_inventory.py. Every tracked
 path is listed, including third-party H3 and binaries; generated dependencies and
 ignored build output are not source inventory. Hashes describe working-tree bytes
 when generated, not an immutable release attestation. This register does **not**
@@ -16,7 +16,7 @@ requested exhaustive semantic review is **not complete**; this is the exact gap 
 | File | Bytes | SHA256 prefix | Evidence level | Limitation |
 |---|---:|---|---|---|
 | `.github/workflows/backend-tests.yml` | 2220 | `2b827375d5a2` | READ | Read; runtime/device limits still apply. |
-| `.github/workflows/build-apk.yml` | 7891 | `3c64617441ed` | READ | Read; runtime/device limits still apply. |
+| `.github/workflows/build-apk.yml` | 8373 | `f93d742a1c8a` | READ | Read; runtime/device limits still apply. |
 | `.github/workflows/publish-release.yml` | 1247 | `e1fdc71594ef` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
 | `.gitignore` | 992 | `c4d0e368464e` | READ | Read; runtime/device limits still apply. |
 | `README.md` | 6450 | `cf6405dec099` | READ | Read; runtime/device limits still apply. |
@@ -76,7 +76,7 @@ requested exhaustive semantic review is **not complete**; this is the exact gap 
 | `android/app/src/main/kotlin/com/terrastep/fyp/db/Entities.kt` | 1921 | `c49550fbb608` | READ | Read; runtime/device limits still apply. |
 | `android/app/src/main/kotlin/com/terrastep/fyp/db/TerrastepDatabase.kt` | 2458 | `9609ae7cb845` | READ | Read; runtime/device limits still apply. |
 | `android/app/src/main/kotlin/com/terrastep/fyp/db/WalkDao.kt` | 1697 | `177db0374835` | READ | Read; runtime/device limits still apply. |
-| `android/app/src/main/kotlin/com/terrastep/fyp/geo/LocalHex.kt` | 252 | `775c498faee8` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
+| `android/app/src/main/kotlin/com/terrastep/fyp/geo/LocalHex.kt` | 252 | `775c498faee8` | READ | Read; runtime/device limits still apply. |
 | `android/app/src/main/kotlin/com/terrastep/fyp/gpx/GpxFileWriter.kt` | 8244 | `ff9c7d01a252` | READ | Read; runtime/device limits still apply. |
 | `android/app/src/main/kotlin/com/terrastep/fyp/gpx/RoutePrivacy.kt` | 1871 | `52194a576932` | READ | Read; runtime/device limits still apply. |
 | `android/app/src/main/kotlin/com/terrastep/fyp/security/AuthBrowserPolicy.kt` | 589 | `617e623bfc73` | READ | Read; runtime/device limits still apply. |
@@ -113,8 +113,10 @@ requested exhaustive semantic review is **not complete**; this is the exact gap 
 | `android/gradlew` | 8714 | `bf2ca3f9d7c4` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
 | `android/settings.gradle` | 868 | `4a1ff89ac5ff` | READ | Read; runtime/device limits still apply. |
 | `docs/ACCOUNT_BACKUP_FOLLOWUP.md` | 3976 | `1f7ba969045a` | READ | Read; runtime/device limits still apply. |
-| `docs/APP_UPDATES.md` | 7533 | `3bff0f2d6626` | READ | Read; runtime/device limits still apply. |
+| `docs/APP_UPDATES.md` | 8479 | `8ed5851fc62e` | READ | Read; runtime/device limits still apply. |
 | `docs/AUDIT_REMEDIATION.md` | 8862 | `3af1c2b16c43` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
+| `docs/CRITIC_FILE_COVERAGE.md` | — | `self: not hashed` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
+| `docs/CRITIC_REVIEW.md` | 27963 | `3b78a0eae0e8` | READ | Read; runtime/device limits still apply. |
 | `docs/FULL_PRODUCT_PROGRESS.md` | 12602 | `65bc1ddb94f9` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
 | `docs/PILOT_OPERATIONS.md` | 10473 | `10e412648e85` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
 | `docs/PRODUCT_PLAN_REFERENCE.txt` | 84098 | `c2545c689202` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
@@ -122,10 +124,10 @@ requested exhaustive semantic review is **not complete**; this is the exact gap 
 | `docs/SUPERVISOR_DEMONSTRATION.md` | 4029 | `a3d29ebe0482` | READ | Read; runtime/device limits still apply. |
 | `docs/TERRASTEP_IMPLEMENTATION.md` | 28669 | `f1e57eee3510` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
 | `docs/screenshots/account.png` | 127758 | `66a29e8b2c0b` | BINARY | No semantic source review possible; APK/visual validation described separately. |
-| `docs/screenshots/app-updates.png` | 216860 | `e6f93c5169ba` | BINARY | No semantic source review possible; APK/visual validation described separately. |
+| `docs/screenshots/app-updates.png` | 117883 | `f01c400a8a62` | BINARY | No semantic source review possible; APK/visual validation described separately. |
 | `docs/screenshots/league.png` | 157330 | `8da2bf842799` | BINARY | No semantic source review possible; APK/visual validation described separately. |
 | `docs/screenshots/me.png` | 190353 | `c4f2c1f63d4c` | BINARY | No semantic source review possible; APK/visual validation described separately. |
-| `docs/screenshots/settings.png` | 153478 | `b654677b0e25` | BINARY | No semantic source review possible; APK/visual validation described separately. |
+| `docs/screenshots/settings.png` | 153649 | `940f4132f71a` | BINARY | No semantic source review possible; APK/visual validation described separately. |
 | `docs/screenshots/start-layout.png` | 139904 | `bdc50450099f` | BINARY | No semantic source review possible; APK/visual validation described separately. |
 | `docs/screenshots/supervisor-test.png` | 183389 | `da4356b0714a` | BINARY | No semantic source review possible; APK/visual validation described separately. |
 | `docs/screenshots/territory.png` | 53600 | `0a782edf5b42` | BINARY | No semantic source review possible; APK/visual validation described separately. |
@@ -146,20 +148,22 @@ requested exhaustive semantic review is **not complete**; this is the exact gap 
 | `lib/ui/screens/private_zone_picker.dart` | 4230 | `084f664937c5` | READ | Read; runtime/device limits still apply. |
 | `lib/ui/screens/settings_screen.dart` | 21890 | `4d2805c26eb8` | PARTIAL | Selected sections read; remaining semantic paths unchecked in this pass. |
 | `lib/ui/screens/territory_screen.dart` | 4524 | `e6b325e36d17` | READ | Read; runtime/device limits still apply. |
-| `lib/ui/screens/user_screen.dart` | 10655 | `f36adbe8681c` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
-| `lib/ui/widgets/walk_dashboard.dart` | 6325 | `743e6924216c` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
+| `lib/ui/screens/user_screen.dart` | 10655 | `f36adbe8681c` | READ | Read; runtime/device limits still apply. |
+| `lib/ui/widgets/walk_dashboard.dart` | 6325 | `743e6924216c` | READ | Read; runtime/device limits still apply. |
 | `pubspec.yaml` | 448 | `e22b566ab5f1` | READ | Read; runtime/device limits still apply. |
 | `releases/README.md` | 1664 | `01ba13fca7ed` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
-| `releases/SHA256SUMS` | 107 | `8da1e960fad1` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
-| `releases/build-info.json` | 282 | `3979ec78ba78` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
-| `releases/terrastep-milestone30-arm64.apk` | 95557313 | `ceee6e597a08` | BINARY | No semantic source review possible; APK/visual validation described separately. |
+| `releases/SHA256SUMS` | 107 | `c5d5cedf41fa` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
+| `releases/build-info.json` | 369 | `0a3e7fef344a` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
+| `releases/terrastep-milestone30-arm64.apk` | 95557313 | `27963ea26c16` | BINARY | No semantic source review possible; APK/visual validation described separately. |
+| `scripts/audit_inventory.py` | 5627 | `476a7a4f3fc0` | READ | Read; runtime/device limits still apply. |
 | `scripts/check_milestone_scope.py` | 1872 | `04ab14a73fcb` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
 | `scripts/publish_apk_release.sh` | 3625 | `44afdf16b2b3` | READ | Read; runtime/device limits still apply. |
 | `scripts/setup-android-signing.ps1` | 3234 | `3400df492e35` | READ | Read; runtime/device limits still apply. |
+| `scripts/test_apk_metadata.py` | 2347 | `ab54fa368eff` | READ | Read; runtime/device limits still apply. |
 | `scripts/test_local_hex.py` | 2127 | `1c6932b0e51a` | READ | Read; runtime/device limits still apply. |
 | `scripts/test_local_migrations.py` | 1522 | `0eaaf88e411a` | READ | Read; runtime/device limits still apply. |
 | `scripts/test_referee_concurrency.py` | 4396 | `a0d1c7c80423` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |
-| `scripts/verify_apk_metadata.py` | 1264 | `e14914798fe3` | READ | Read; runtime/device limits still apply. |
+| `scripts/verify_apk_metadata.py` | 1510 | `36bcdc530c8c` | READ | Read; runtime/device limits still apply. |
 | `supabase/functions/demo-cells/index.ts` | 2346 | `e0aa853466b8` | READ | Read; runtime/device limits still apply. |
 | `supabase/migrations/202611140001_reset_foundation.sql` | 6790 | `1fd1ddabf40e` | READ | Read; runtime/device limits still apply. |
 | `supabase/migrations/202611140002_function_grants.sql` | 416 | `4fccb91c8f14` | INVENTORIED | Entire file included in text/pattern inventory; manual semantic review not completed. |

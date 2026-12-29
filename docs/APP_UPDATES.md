@@ -72,3 +72,20 @@ cancellation, offline/manual retry, explicit permission handoff and automatic
 active-walk suppression. They mock the platform channel: they do **not** establish
 successful phone installation or exercise native HTTP/PackageManager end-to-end.
 Stable signing and the physical acceptance matrix above remain required.
+
+
+### 0.4.6 validation result
+
+Source `5db6494c2060c48069b2e9befc02981ed2b1fd26`, Android run
+[52560540175](https://github.com/Nemat-commits/FYP/actions/runs/52560540175)
+(retry attempt 2) passed analysis, widgets/service tests, native tests, ARM64 build,
+SDK signature/package/version/H3 packaging checks and release publication. Local
+release checksum verified. The first attempt hit transient Maven resolution
+failures; no toolchain/dependency pins were changed for the successful retry.
+The SDK's `V2 Signer:` report format has a parser regression fixture.
+
+Latest v0.4.6 assets contain APK, checksum and build-info including the public
+signing-certificate fingerprint. Signing still says `temporary-debug-key`. This
+validates build/publication and policy/UI paths, **not** native network downloads
+on a phone or successful Android replacement preserving data. See the current
+critic review and per-file coverage register for remaining gaps.
