@@ -32,13 +32,19 @@ Permanent latest APK link: https://github.com/$repo/releases/latest/download/ter
 
 **APK source:** $source
 **Android validation:** https://github.com/$repo/actions/runs/$run
-The attached build-info.json and SHA256SUMS identify the actual APK; release assets are refreshed after successful builds of this version. The version tag identifies the initial release, not necessarily the most recent asset source.
+The attached build-info.json and SHA256SUMS identify this APK. A published version cannot be replaced by a different source commit; each distributed update needs a new version and build code.
 
 APK signing mode: **$signing**. This is an evaluation APK, not a production/store release. Export important GPX before any uninstall if Android reports a signature mismatch; uninstalling deletes local data. Physical accuracy, battery and lifecycle acceptance are not claimed. Ranked activation still requires reviewed safe pilot cells; SMTP recovery delivery and production hardening remain open.
 EOF
 # Upload first, then promote, so a new release is not Latest without its APK.
 if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   gh release create "$tag" --repo "$repo" --target "$source" --draft --title "Terrastep v$version — Android pilot" --notes-file "$staging/notes.md"
+else
+  existing=$(gh release view "$tag" --repo "$repo" --json targetCommitish --jq .targetCommitish)
+  if [ "$existing" != "$source" ]; then
+    echo "Refusing to replace an existing version from another source. Bump version and build code." >&2
+    exit 1
+  fi
 fi
 gh release upload "$tag" --repo "$repo" "$staging/terrastep-latest-arm64.apk" "$staging/SHA256SUMS" "$staging/build-info.json" --clobber
 gh release edit "$tag" --repo "$repo" --draft=false --latest --title "Terrastep v$version — Android pilot" --notes-file "$staging/notes.md"

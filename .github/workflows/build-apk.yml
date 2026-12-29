@@ -136,6 +136,15 @@ jobs:
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest
 
+      - name: Verify APK identity, version, native hex library and signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signing.txt"
+          "$tools/aapt" dump badging build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-badging.txt"
+          python3 scripts/verify_apk_metadata.py
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -162,6 +171,7 @@ jobs:
               'validation_run': os.environ['GITHUB_RUN_ID'],
               'flutter': '3.27.4', 'java': 17, 'architecture': 'arm64',
               'signing': Path(os.environ['RUNNER_TEMP'] + '/terrastep-signing-mode').read_text().strip(),
+              'signer_sha256': Path(os.environ['RUNNER_TEMP'] + '/apk-signer-sha256.txt').read_text().strip(),
               'ranked_activation': 'reviewed pilot cells required'
           }, indent=2) + '\n')
           PYINFO

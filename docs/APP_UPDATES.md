@@ -44,3 +44,31 @@ Real network downloads on slow/interrupted connections, redirect behavior on pho
 ## Build evidence
 
 v0.4.4+44, source **8279736e81914c91c7530d4af6193bf48a86c6df**, CI **50444501084**: Dart analysis, widget tests (separate check/download/install actions, signature-error state), native update-policy/GPS tests, ARM64 release compilation and Latest release publication passed. APK checksum verified locally. Screenshot `docs/screenshots/app-updates.png` is Flutter-rendered, not a live download/installer screenshot. Current build metadata explicitly says **temporary-debug-key**: the organiser signing setup has not been performed. Script uses redirected stdin without an added newline when setting secrets; no key/password was uploaded by this session. Windows script execution and actual Android update acceptance remain unverified.
+
+## 0.4.6+46 review improvements
+
+The existing updater is retained, not duplicated. Download now opens a cancellable
+version/release-notes review dialog. Notes are untrusted plain text, limited to
+12,000 characters; no HTML, script or URL is executed. Automatic launch notices
+remain unobtrusive. Manual checking is available from Me → Settings → App updates.
+
+The reviewed `latestVersion` is passed to native preparation. If Latest changes,
+the user must recheck instead of silently receiving a different version. Native
+validation now requires APK versionName **and exact versionCode** to match the
+reviewed metadata, in addition to package, checksum, newer-build and same-signer
+checks. Cached downloads persist their version alongside the checksum and are
+revalidated before opening the installer. Old cached entries lacking a version
+are downloaded again. Native operations are serialized across screens.
+
+CI now runs Android SDK `apksigner verify`, compares `aapt` package/version data to
+pubspec, checks that the ARM64 H3 library is actually packaged, and records the
+public signing certificate fingerprint in build-info.json. This fingerprint is
+provenance, not a substitute for Android's package verification. Publication
+refuses to replace an existing version from a different source commit.
+
+New policy tests cover metadata/version mismatch, Android build bounds, manual
+throttle bypass, six-hour boundary and clock rollback. Flutter tests cover review
+cancellation, offline/manual retry, explicit permission handoff and automatic
+active-walk suppression. They mock the platform channel: they do **not** establish
+successful phone installation or exercise native HTTP/PackageManager end-to-end.
+Stable signing and the physical acceptance matrix above remain required.
