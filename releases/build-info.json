@@ -1,10 +1,11 @@
 {
-  "version": "0.4.5+45",
-  "source_commit": "12721b0d43aa4b00923f694996cc0aeba892c275",
-  "validation_run": "50655259165",
+  "version": "0.4.6+46",
+  "source_commit": "5db6494c2060c48069b2e9befc02981ed2b1fd26",
+  "validation_run": "52560540175",
   "flutter": "3.27.4",
   "java": 17,
   "architecture": "arm64",
   "signing": "temporary-debug-key",
+  "signer_sha256": "6fa4bac4bf2587842afbde6ded2ff7d873603a06fa313bb3ff92b0ce5f8923f7",
   "ranked_activation": "reviewed pilot cells required"
 }
